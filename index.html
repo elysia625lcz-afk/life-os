@@ -272,6 +272,34 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
   .task-import-row input{grid-row:span 2}
   .task-import-meta{text-align:left}
 }
+/* Learning keeps routes and source materials in the same reading column. */
+.learn-now,.learn-track,.learn-item,.learn-direction,.learn-chapter{display:flex;flex-direction:column;gap:10px;min-width:0;overflow-wrap:anywhere}
+.learn-now h2,.learn-track h2,.learn-track h3,.learn-direction h2,.learn-item p,.learn-original,.learn-recommendation p{margin:0}
+.learn-now h2{font-size:1.3rem}
+.learn-now{border-inline-start:4px solid #7f77dd}
+.learn-directions,.learn-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.learn-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.learn-field .f{width:100%;min-width:0}
+.learn-field textarea{min-height:76px;resize:vertical}
+.learn-toolbar,.learn-materials{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.learn-toolbar .learn-field{width:110px}
+.learn-now .btn.primary{min-width:130px;min-height:40px}
+.learn-recommendation{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px;justify-items:start}
+.learn-direction progress{width:100%;accent-color:#7f77dd}
+.learn-chapter summary,.learn-track summary{cursor:pointer}
+.learn-chapter summary{font-weight:650}
+.learn-chapter[open] summary{margin-bottom:10px}
+.learn-chapter[open] > :not(summary){margin-bottom:8px}
+.learn-original,.learn-track pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.learn-track pre{max-height:22em;overflow:auto;background:var(--soft);padding:10px;border-radius:8px}
+.learn-materials .chip,.learn-toolbar .chip,.learn-track .chip{white-space:normal;text-align:start;max-width:100%}
+.learn-path{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
+.learn-sites{width:100%;text-align:start;overflow-wrap:anywhere}.learn-sites th{text-align:start;font-weight:500}.learn-sites td{width:45%}
+.learn-resource,.learn-question{min-width:0;display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px;margin:0}
+.learn-question legend,.learn-resource legend{max-width:100%;overflow-wrap:anywhere}
+.learn-question input{flex:none}
+.learn-item .learn-toolbar{justify-content:space-between}
+@media(max-width:480px){.learn-directions{grid-template-columns:1fr}.learn-filters .learn-field:first-child{grid-column:1/-1}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -367,7 +395,7 @@ function dailyNote(group,offset=0){
 const PAGE_NOTES={
   home:["opening",0,0],all:["start",1,1],cal:["opening",2,2],inbox:["start",3,4],
   projects:["streak",4,3],routines:["streak",5,1],wishes:["tired",6,5],rules:["opening",7,6],
-  activities:["tired",8,3],school:["start",10,1],timer:["start",9,4],settings:["opening",10,2]
+  activities:["tired",8,3],learning:["start",5,6],school:["start",10,1],timer:["start",9,4],settings:["opening",10,2]
 };
 function pageEdge(view){
   return `<div data-edge="${view}" class="page-edge">${mark((PAGE_NOTES[view][2]+3)%MARKS.length,"")}</div>`;
@@ -695,6 +723,7 @@ async function refresh(){
     if(S.view==="cal"&&S.rec.day===calendarDay()&&!S.rec.loading&&!S.rec.error) {
       await loadRecord(calendarDay(),true);
     }else{
+      if(S.view==="learning"||learnIsActive(S.session)) await readLearning(true);
       if(S.view==="projects") S.projectTime=null;
       if(S.view==="activities") S.activityLikes=null;
       render();
@@ -729,15 +758,24 @@ function toast(msg,action){ const el=$("#toast"); el.innerHTML=""; const s=docum
 const sheetScrollKey=panel=>userKey("sheetScroll."+panel.type+"."+(panel.id||panel.scope||panel.context?.parent_id||panel.context?.kind||""));
 function openSheet(html,panel=null){
   const card=$("#sheet-card");
-  if(S.panel&&!$("#sheet").hidden) save(sheetScrollKey(S.panel),card.scrollTop);
+  if(S.panel&&!$("#sheet").hidden){
+    save(sheetScrollKey(S.panel),card.scrollTop);
+    card.querySelectorAll("[data-learn-details]").forEach(rememberLearnDetails);
+  }
   S.panel=panel;
   card.innerHTML=html;card.removeAttribute("aria-labelledby");$("#sheet").hidden=false;
   card.scrollTop=panel?load(sheetScrollKey(panel),0):0;
+  card.querySelectorAll("[data-learn-details]").forEach(details=>{
+    details.ontoggle=()=>rememberLearnDetails(details);
+  });
   save(userKey("panel"),panel);
 }
 function closeSheet(){
   const card=$("#sheet-card");
-  if(S.user&&S.panel&&!$("#sheet").hidden) save(sheetScrollKey(S.panel),card.scrollTop);
+  if(S.user&&S.panel&&!$("#sheet").hidden){
+    save(sheetScrollKey(S.panel),card.scrollTop);
+    card.querySelectorAll("[data-learn-details]").forEach(rememberLearnDetails);
+  }
   S.panel=null;S.planRequest=null;
   $("#sheet").hidden=true;card.innerHTML="";
   if(S.user) save(userKey("panel"),null);
@@ -754,13 +792,16 @@ function changeView(view){
 /* ---------- views ---------- */
 function render(swapped=false){
   const app=$("#app");
-  if(S.user&&S.loaded) app.querySelectorAll("[data-school-group]").forEach(rememberSchoolGroup);
+  if(S.user&&S.loaded){
+    app.querySelectorAll("[data-school-group]").forEach(rememberSchoolGroup);
+    app.querySelectorAll("[data-learn-details]").forEach(rememberLearnDetails);
+  }
   app.classList.remove("is-desktop");
   if(!S.user){ stopTick(); app.innerHTML=loginView(); return; }
   if(!S.loaded){ app.innerHTML=S.loadError?`<div style="margin:auto 0;display:flex;flex-direction:column;gap:12px"><p class="note">没读到你的数据，可能是网络不稳。</p><button class="btn primary" data-act="retry">重试</button><button class="btn" data-act="logout">退出登录</button></div>`:`<p class="empty">正在读取…</p>`; return; }
   if(S.session){ app.innerHTML=timerView(); startTick(); return; }
   stopTick();
-  const views={all:allView,cal:calView,inbox:inboxView,projects:projectsView,routines:routineView,wishes:wishView,rules:rulesView,activities:activitiesView,school:schoolView};
+  const views={all:allView,cal:calView,inbox:inboxView,projects:projectsView,routines:routineView,wishes:wishView,rules:rulesView,activities:activitiesView,school:schoolView,learning:learningView};
   const desktop=!!desktopMedia?.matches, view=views[S.view];
   if(desktop) app.classList.add("is-desktop");
   if(desktop){
@@ -775,6 +816,10 @@ function render(swapped=false){
     ensureRecord();
   }
   if(S.view==="school") bindSchoolView();
+  if(S.view==="learning") void readLearning();
+  app.querySelectorAll("[data-learn-details]").forEach(details=>{
+    details.ontoggle=()=>rememberLearnDetails(details);
+  });
   if(S.view==="projects") ensureProjectTime();
   if(S.view==="activities"&&!S.activityLikes) void loadActivityLikes();
 }
@@ -818,7 +863,7 @@ function homeView(swapped){
   return `
   <div class="top home-top"><div class="home-date"><span class="date">周${WD[d.getDay()]} ${d.getMonth()+1}月${d.getDate()}日</span>
     <span class="sub">${left>0?"睡前还有 "+fmtMin(left):"已经过了睡觉时间"}</span></div>
-    <span class="home-actions"><button class="iconbtn" data-act="cal" aria-label="日历">日历</button><button class="iconbtn" data-act="all" aria-label="全部任务">全部</button><button class="iconbtn school-nav" data-act="school">${SCHOOL_ICON}作业</button><button class="iconbtn" data-act="settings" aria-label="设置">设置</button></span></div>
+    <span class="home-actions"><button class="iconbtn" data-act="cal" aria-label="日历">日历</button><button class="iconbtn" data-act="all" aria-label="全部任务">全部</button><button class="iconbtn school-nav" data-act="school">${SCHOOL_ICON}作业</button><button class="iconbtn" data-act="learning">学习</button><button class="iconbtn" data-act="settings" aria-label="设置">设置</button></span></div>
   ${pageNote("home")}
   ${pick?focusCard(pick,ranked.length,swapped):`<section class="focus focus-hero hero-empty">
     ${mark(2,"paper-mark")}<span class="hero-label">现在做</span><h1 class="title hero-title">现在没什么要做的</h1>
@@ -873,6 +918,7 @@ function focusCard(p,n,swapped){
   </section>`;
 }
 function sessionTarget(){ const s=S.session; if(!s) return {};
+  if(learnIsActive(s)){ const task=S.tasks.find(x=>x.id===s.task_id); return {title:task?.title||"正在学习",task}; }
   if(s.activity_id){ const a=S.acts.find(x=>x.id===s.activity_id); return {title:a?a.title:"活动",act:a}; }
   const t=S.tasks.find(x=>x.id===s.task_id); return {title:t?t.title:"任务",task:t}; }
 function timerView(){
@@ -886,6 +932,11 @@ function timerView(){
     <div class="chips" style="justify-content:center">${[-5,5,10].map(m=>`<button class="chip" data-act="adj" data-v="${m}">${m>0?"+":"−"}${Math.abs(m)} 分</button>`).join("")}</div>
     ${tg.task&&(tg.task.next_step||tg.task.progress_note)?`<p class="sub center">上次做到：${esc(tg.task.next_step||tg.task.progress_note)}</p>`:""}
     ${tg.act?`<ol class="steps">${(tg.act.steps||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ol><p class="faint">${esc(tg.act.done_when)}</p>`:""}
+    ${learnIsActive(S.session)?`<div class="learn-toolbar">
+      ${learnMaterialLink(S.session.learning_material,S.session.learning_material?.label||"打开学习材料",learnFind("chapters",S.session.learning_chapter_id))}
+      ${S.session.learning_chapter_id?learnBtn("timer-quiz","章节 Quiz"):S.session.learning_project_id?learnBtn("project","打开项目",S.session.learning_project_id):""}</div>
+      ${learnRelativeResume(learnFind("chapters",S.session.learning_chapter_id))}
+      ${S.session.learning_material?.body?`<details><summary>章节正文</summary><div class="learn-original">${esc(S.session.learning_material.body)}</div></details>`:""}`:""}
     <button class="btn primary" data-act="stop">停下</button></section>`;
 }
 let tick=0;
@@ -2943,6 +2994,7 @@ function settingsSheet(){
     <div class="grid2"><div><p class="fl">一天从几点开始</p><input class="f" type="time" id="st-start" value="${esc(draft.start??(st.day_start||"08:00").slice(0,5))}"></div>
     <div><p class="fl">几点睡觉</p><input class="f" type="time" id="st-sleep" value="${esc(draft.sleep??(st.sleep_time||"23:30").slice(0,5))}"></div></div>
     <button class="btn" id="st-save">保存作息</button>
+    <button class="btn" data-act="learn-settings">学习设置</button>
     <button class="btn" data-act="show-rules">规则本和记事本</button>
     <button class="btn" data-act="show-activities">活动卡</button>
     <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">
@@ -2978,6 +3030,1495 @@ function settingsSheet(){
   $("#st-out").onclick=logout;
 }
 
+/* ---------- learning ---------- */
+const LEARN_MATERIALS=[["video","视频"],["document","文档"],["book","书"],["exercise","练习"]];
+const LEARN_SCOPES=[["chapter","章节 Quiz"],["unit","大章 Test"],["weekly","周测"],["monthly","月测"]];
+const LEARN_STATES=[["pending","待归类"],["classified","已归类"],["dismissed","不学了"]];
+const LEARN_TABS=[["routes","方向和路线"],["interests","兴趣库"],["assessments","测验与计划"],["history","学习记录"]];
+const LEARN_LANES=[["terms","术语和大图"],["principles","原理"],["practice","动手"]];
+const LEARN_LANG=[["","未标记"],["zh","中文"],["en","English"]];
+const LEARN_NOTES=[["obsidian","Obsidian"],["notion","Notion"],["goodnotes","Goodnotes"]];
+const LEARN_NOTE_HOME={obsidian:"obsidian://open",notion:"notion://www.notion.so/",goodnotes:"goodnotes://"};
+const LEARN_COURSE_TYPES=["Lecture","Lab report","Lab note","Course outline","Other"];
+const learnIsActive=s=>s?.learning_chapter_id||s?.learning_lane;
+const learnMobile=()=>/Android|iPhone|iPad|Mobile/i.test(window.navigator?.userAgent||"")||
+  (window.navigator?.platform==="MacIntel"&&window.navigator.maxTouchPoints>1)||(window.innerWidth>0&&window.innerWidth<=600);
+const learnCourseKey=course=>schoolKey(course||"").replace(/[^a-z0-9\u4e00-\u9fa5]/g,"");
+const learnCourseTasks=course=>schoolTasks().filter(t=>learnCourseKey(schoolCourse(t))===learnCourseKey(course));
+const learnTrackLane=t=>t&&t.route_type!=="school"&&learnFind("areas",t.area_id)?.parallel?(t.lane||"principles"):"";
+const learnSchoolCourseLabel=t=>t.route_type==="school"?"学校课程":"自学";
+const learnRemote=value=>{
+  try{
+    const url=new URL(value);
+    return ["https:","http:"].includes(url.protocol)&&!url.username&&!url.password?url:null;
+  }catch{return null;}
+};
+const learnLocal=value=>typeof value==="string"&&/^(~\/|\/)[^\x00-\x1f\x7f]+$/.test(value);
+const learnHost=(url,host)=>url.hostname===host||url.hostname.endsWith("."+host);
+function learnVideoPosition(url,chapter){
+  if(!chapter||chapter.resume_seconds==null&&chapter.resume_episode==null) return;
+  const from=learnRemote(chapter.resume_source);
+  if(from&&(from.hostname!==url.hostname||from.pathname!==url.pathname||
+    (learnHost(url,"youtube.com")&&from.searchParams.get("v")!==url.searchParams.get("v")))) return;
+  const time=chapter.resume_seconds;
+  if(learnHost(url,"youtube.com")||learnHost(url,"youtu.be")){
+    if(time!=null) url.searchParams.set("t",time+"s");
+  }else if(learnHost(url,"bilibili.com")||learnHost(url,"b23.tv")){
+    if(chapter.resume_episode!=null&&!url.pathname.startsWith("/bangumi/")) url.searchParams.set("p",chapter.resume_episode);
+    if(time!=null) url.searchParams.set("t",String(time));
+  }
+}
+function learnOpenTarget(material,chapter,{mobile=learnMobile(),sites=S.settings?.learning_sites||{}}={}){
+  const path=material.local_path||material.filled_path;
+  const local=learnLocal(path)?path:null;
+  const web=learnRemote(material.url), drive=learnRemote(material.drive_url||material.filled_drive_url);
+  const url=mobile?(drive||web):(local?null:web||drive);
+  if(!url) return {local,mode:"local"};
+  learnVideoPosition(url,chapter);
+  const host=Object.keys(sites).filter(h=>learnHost(url,h)).sort((a,b)=>b.length-a.length)[0];
+  if(!mobile||sites[host]==="web") return {href:url.href,mode:"web"};
+  const appHosts=["youtube.com","youtu.be","bilibili.com","b23.tv","notion.so","notion.site","drive.google.com","goodnotes.com"];
+  return (sites[host]==="app"||appHosts.some(h=>learnHost(url,h)))&&url.protocol==="https:"?
+    {href:url.href,mode:"app"}:{href:url.href,mode:"web"};
+}
+async function learnLocalFolder(assign=null){
+  const id=S.user?.id;
+  const db=await new Promise((resolve,reject)=>{
+    const request=window.indexedDB.open("life-os-local-folders",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("folders");
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+  try{
+    const mode=assign?"readwrite":"readonly";
+    return await new Promise((resolve,reject)=>{
+      const transaction=db.transaction("folders",mode);
+      const store=transaction.objectStore("folders");
+      const request=assign?store.put(assign,id):store.get(id);
+      transaction.oncomplete=()=>resolve(request.result);
+      transaction.onerror=()=>reject(transaction.error);
+      transaction.onabort=()=>reject(transaction.error);
+    });
+  }finally{db.close();}
+}
+async function learnOpenLocal(path){
+  const pieces=path.replace(/^~?\//,"").split("/");
+  if(!learnLocal(path)||pieces.some(part=>!part||part==="."||part==="..")) return;
+  try{
+    const saved=await learnLocalFolder().catch(()=>null);
+    let folder=saved;
+    let at=pieces.slice(0,-1).lastIndexOf(folder?.name);
+    if(at===-1){
+      folder=await window.showDirectoryPicker({mode:"read"});
+      at=pieces.slice(0,-1).lastIndexOf(folder.name);
+      if(at===-1) return toast("请选择这份课件所在的文件夹或上层文件夹。");
+    }
+    if(await folder.requestPermission({mode:"read"})!=="granted") return toast("浏览器没有读取该文件夹的权限。");
+    if(folder!==saved) await learnLocalFolder(folder).catch(()=>{});
+    let parent=folder;
+    for(const part of pieces.slice(at+1,-1)) parent=await parent.getDirectoryHandle(part);
+    const file=await (await parent.getFileHandle(pieces.at(-1))).getFile();
+    const previewType=/^(application\/pdf|image\/(png|jpeg|webp|gif)|text\/plain)$/.test(file.type)?file.type:"";
+    const link=URL.createObjectURL(new Blob([file],{type:previewType||"application/octet-stream"}));
+    const anchor=document.createElement("a");
+    anchor.href=link;
+    if(previewType){anchor.target="_blank";anchor.rel="noopener noreferrer";}
+    else anchor.download=file.name;
+    anchor.click();
+    setTimeout(()=>URL.revokeObjectURL(link),300000);
+  }catch(error){
+    if(error.name!=="AbortError") toast("没能打开本地文件，可复制路径或打开在线副本。");
+  }
+}
+
+function learnPathLink(path){
+  if(!learnLocal(path)) return "";
+  const isAbsolute=path.startsWith("/");
+  const href=isAbsolute?"file://"+path.split("/").map(encodeURIComponent).join("/"):"";
+  return `<span class="learn-path">${href&&window.location.protocol==="file:"?`<a href="${esc(href)}">打开本地文件</a>`:
+    window.showDirectoryPicker&&!learnMobile()?learnBtn("open-local","打开本地文件","",path):""}
+    <button type="button" class="chip" data-act="learn-copy-path" data-v="${esc(path)}">复制本地路径</button>
+    <small>${esc(path)}</small></span>`;
+}
+function learnMaterialLink(material,label,chapter){
+  if(!material) return "";
+  const target=learnOpenTarget(material,chapter);
+  const fallback=learnRemote(material.url)||learnRemote(material.drive_url||material.filled_drive_url);
+  const filled=(material.local_path||material.drive_url)&&(material.filled_path||material.filled_drive_url);
+  return `${target.mode==="local"?learnPathLink(target.local)+(fallback?learnLink(fallback.href,"在线副本"):""):
+    `<a class="learn-open-material" data-learn-open="${target.mode}" href="${esc(target.href)}" ${target.mode==="web"?'target="_blank" rel="noopener noreferrer"':""}>${esc(label)}</a>
+      `}
+    ${filled?`<span class="learn-path">已填写版本 ${learnMobile()&&material.filled_drive_url?
+      learnMaterialLink({drive_url:material.filled_drive_url},"打开已填写版本"):
+      material.filled_path?learnPathLink(material.filled_path):learnLink(material.filled_drive_url,"打开已填写版本")}</span>`:""}`;
+}
+function learnNoteUrl(value){
+  if(learnRemote(value)) return value;
+  return /^(obsidian|notion|goodnotes):\/\/[^\s<>]+$/i.test(value||"")?value:"";
+}
+function learnRelativeResume(c){
+  if(!c?.resume_text) return "";
+  const req=learnFind("requests",c.resume_request);
+  const detail=req?.state==="queued"?" · 等待识别":req?.state==="failed"?" · "+req.result.reason_unavailable:"";
+  return `<p class="sub learn-resume">从 ${esc(c.resume_text)} 继续${esc(detail)}
+    ${req?.state==="ready"?learnBtn("feedback","这次不对",req.id):""}</p>`;
+}
+function learnCourseRows(data){
+  if(!data||!Array.isArray(data.courses)) throw new Error("清单需要包含 courses。");
+  const rows=[];
+  for(const course of data.courses){
+    const name=typeof course?.course==="string"?course.course.trim():"";
+    if(!name||name.length>120||!Array.isArray(course.items)) throw new Error("每门课程需要课程名和课件列表。");
+    for(const item of course.items){
+      const label=typeof item?.title==="string"?item.title.trim():"";
+      const week=item?.week??null;
+      if(!label||label.length>200||!LEARN_COURSE_TYPES.includes(item?.type)||
+        week!==null&&(!Number.isInteger(week)||week<0||week>100)||
+        item.local_path!=null&&!learnLocal(item.local_path)||
+        ["drive_url","source_url"].some(key=>item[key]!=null&&!learnRemote(item[key]))||
+        ![item.local_path,item.drive_url,item.source_url].some(Boolean)||
+        ["filled","preview_only"].some(key=>typeof item[key]!=="boolean"))
+        throw new Error("请核对 "+name+" 的课件类型、周次、地址或版本标记。");
+      rows.push({course:name,type:item.type,week,title:label,local_path:item.local_path??null,
+        drive_url:item.drive_url??null,source_url:item.source_url??null,filled:item.filled,preview_only:item.preview_only});
+    }
+  }
+  if(!rows.length||rows.length>1000) throw new Error("每次请选择包含 1–1000 份课件的清单。");
+  // Preserve an original and a filled copy. Later occurrences can supply a Drive URL.
+  return [...new Map(rows.map(r=>[JSON.stringify([learnCourseKey(r.course),r.type,r.title.toLowerCase().replace(/\s+/g," "),r.filled]),r])).values()];
+}
+function learnCourseImportSheet(){
+  const source=load(learnDraftKey("course-import"),{}).source||"";
+  const preview=load(learnDraftKey("course-preview"),null);
+  const data=learnData(), imports=data?.imports||[];
+  const existing=new Map((data?.course_materials||[]).map(m=>[JSON.stringify(JSON.parse(m.material_key)),m.material]));
+  const importStatus=r=>{
+    const key=JSON.stringify([learnCourseKey(r.course),r.type,r.title.toLowerCase().replace(/\s+/g," ")]);
+    const m=existing.get(key);
+    if(!m) return "新增";
+    if(r.local_path&&r.local_path!==m[r.filled?"filled_path":"local_path"]||
+      r.drive_url&&r.drive_url!==m[r.filled?"filled_drive_url":"drive_url"]||
+      r.source_url&&r.source_url!==m.url||!r.preview_only&&m.preview_only) return "更新";
+    return "已有";
+  };
+  openSheet(`<form class="learn-track" data-learn-form="course-import">
+    <h2>导入学校课件</h2>
+    ${learnLabel("选择 life-os-course-materials.json",'<input class="f" id="learn-course-file" type="file" accept=".json,application/json">')}
+    ${learnField(["source","或粘贴课件清单 JSON","textarea",3000000],source)}
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button class="btn primary" type="submit">预览清单</button></div>
+    ${preview?`<div id="learn-course-preview"><h3>${preview.length} 份课件版本</h3>
+      <ol class="steps">${preview.map(r=>`<li>${esc(r.course)} · ${r.type==="Course outline"?"路线顶部":r.week?"第 "+r.week+" 周":"未分周"} · ${esc(r.type+" · "+r.title)}${r.filled?" · 已填写":""}${r.preview_only?" · 仅预览":""} · ${importStatus(r)}</li>`).join("")}</ol>
+      ${learnBtn("course-apply","确认导入")}</div>`:""}
+    ${imports.length?`<h3>最近导入</h3>${imports.slice(0,10).map(i=>`<div class="learn-toolbar"><span>${esc(new Date(i.created_at).toLocaleString("zh-CN"))}</span>${learnBtn("course-undo","撤销这次导入",i.id)}</div>`).join("")}`:""}
+    ${actionButton("close-sheet","关闭")}</form>`,{type:"learning-course-import"});
+}
+function learnSearchCandidates(source,lane){
+  const payload=JSON.parse(source.trim());
+  const candidates=Array.isArray(payload)?payload:payload?.candidates;
+  if(!Array.isArray(candidates)||!candidates.length||candidates.length>50) throw new Error("需要包含 candidates 候选列表。");
+  return candidates.map(candidate=>{
+    const {title,outline,source_url}=candidate;
+    if(typeof title!=="string"||!title.trim()||title.length>150||typeof outline!=="string"||!outline.trim()||
+      outline.length>100000||!learnRemote(source_url)) throw new Error("每条候选需要标题、原始大纲和原始链接。");
+    const chapters=candidate.chapters??outline.split(/\r?\n/).filter(line=>/^\s*(?:#{1,6}\s+|[-*]\s+|\d+[.)、]\s*|第.{1,12}[章节讲集])/.test(line)).map(line=>({title:line.trim()}));
+    if(!Array.isArray(chapters)||!chapters.length||chapters.length>500) throw new Error("候选需要章节列表，或有编号的原始大纲。");
+    return {title,outline,source_url,lane,chapters:chapters.map(row=>{
+      const item=typeof row==="string"?{title:row}:row;
+      if(typeof item?.title!=="string"||!item.title.trim()||item.title.length>200||!Array.isArray(item.materials??[])||
+        (item.materials??[]).some(m=>!m||!m.label||!learnRemote(m.url)||!LEARN_MATERIALS.some(([key])=>key===m.type)))
+        throw new Error("请核对候选的章节标题和资料链接。");
+      return {title:item.title,unit:item.unit||"",body:item.body||"",materials:item.materials||[],requires_code:item.requires_code??!!candidate.requires_code};
+    })};
+  });
+}
+function learnSearchSheet(id){
+  const area=learnFind("areas",id);
+  if(!area) return;
+  const draft=load(learnDraftKey("search",id),{});
+  const results=load(learnDraftKey("search-results",id),[]);
+  const requests=learnData().requests.filter(r=>r.kind==="deep_search"&&r.target_id===id&&r.state!=="cancelled");
+  openSheet(`<form class="learn-track" data-learn-form="search" data-id="${id}">
+    <h2>深度搜索找路线</h2><p class="sub">${esc(area.title)}</p>
+    ${area.parallel?learnLabel("导入到",`<select class="f" name="lane">${learnOptions(LEARN_LANES,draft.lane||"principles")}</select>`):""}
+    ${learnField(["query","想学什么、目前的水平","textarea",3000],draft.query)}
+    ${learnBtn("search-request","提交深度搜索请求",id)}
+    ${requests.length?`<ul class="steps">${requests.map(r=>`<li>${esc(r.input.query)} · ${r.state==="queued"?"等待深度搜索":r.state==="ready"?"已有候选":"查看结果"} ${learnBtn("result","查看请求",r.id)}</li>`).join("")}</ul>`:""}
+    ${learnField(["candidates","深度搜索候选 JSON","textarea",2000000],draft.candidates)}
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button class="btn primary" type="submit">预览候选</button></div>
+    ${results.length?`<ol class="steps">${results.map((c,i)=>`<li>${learnLink(c.source_url,c.title)} · ${c.chapters.length} 章
+      <details><summary>原始大纲</summary><pre>${esc(c.outline)}</pre></details>${learnBtn("search-import","导入这条路线",id,i)}</li>`).join("")}</ol>`:""}
+    ${actionButton("close-sheet","关闭")}</form>`,{type:"learning-search",id});
+}
+
+const LEARN_FILTER={tab:"routes",q:"",area:"",sort:"outline",hide:false,track:"",interest:"pending",energy:"high",limit:""};
+function learnState(){
+  const state={...LEARN_FILTER,...load(userKey("learningView"),{})};
+  return {...state,...state.byTab?.[state.tab]};
+}
+function learnSave(patch){
+  const key=userKey("learningView"), saved=load(key,{});
+  const {tab=saved.tab??"routes",energy=saved.energy??"high",limit=saved.limit??"",...filter}=patch;
+  save(key,{tab,energy,limit,byTab:{...saved.byTab,[tab]:{...saved.byTab?.[tab],...filter}}});
+}
+function rememberLearnDetails(details){
+  if(S.user&&details.isConnected) save(userKey("learn-open."+details.dataset.learnDetails),details.open);
+}
+const learnData=()=>S.learning?.data;
+const LEARN_RPC_MESSAGES={
+  "Calendar changed. Refresh the plan preview":"日程有变化，请重新计算可用空档。",
+  "Refresh the plan preview":"预览已过期，请重新计算空档。",
+  "Learning task has changed":"计划中的任务已改动或开始，整份计划无法撤销。",
+  "Interest selection changed":"选中的名词有变化，请刷新后重新选择。",
+  "Learning queue is full":"学习请求已满，请稍后再提交。",
+  "Course import unavailable":"找不到这次课件导入。",
+  "Course materials changed":"这批课件或章节后来有改动，撤销未生效。",
+  "Invalid course materials":"课件清单有无效的字段，请重新预览。",
+  "Invalid learning candidate":"候选缺少可导入的原大纲、章节或地址。",
+  "Learning route changed":"这条路线已更新，请重新选择候选。",
+  "Learning route unavailable":"路线有变化，请刷新后再保存设置。",
+  "Quiz needs a learning scope with chapters":"这个范围还没有章节，请先添学习资料。",
+  "Plan needs a route with chapters, level and goal":"请补齐章节、当前水平和学习目标。",
+  "Classification needs a pending interest and learning areas":"请先有一个学习方向，并确认该名词仍待归类。"
+};
+const learnRpc=(name,args,label)=>q(Promise.resolve(sb.rpc("web_learning_"+name,args)).then(result=>{
+  const message=LEARN_RPC_MESSAGES[result.error?.message];
+  return message?{...result,error:{...result.error,message}}:result;
+}),label);
+const learnFind=(section,id)=>learnData()?.[section]?.find(row=>row.id===id);
+const learnMinutes=()=>S.settings.learning_minutes??25;
+const learnName=(options,value)=>options.find(([key])=>key===value)?.[1]??value;
+const learnLabel=(text,field)=>`<label class="learn-field"><span class="fl">${text}</span>${field}</label>`;
+const learnOptions=(choices,current)=>choices.map(([value,label])=>
+  `<option value="${esc(value)}" ${value===current?"selected":""}>${esc(label)}</option>`).join("");
+const learnBtn=(a,text,id="",value="")=>
+  `<button type="button" class="chip" data-act="learn-${a}" data-id="${esc(id)}" data-v="${esc(value)}">${text}</button>`;
+const learnLink=(value,label,cls="")=>{
+  try{
+    const url=new URL(value);
+    if(!learnRemote(value)) return "";
+    return `<a class="${cls}" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+  }catch(e){return "";}
+};
+function learnLinks(chapter,index){
+  const originals=chapter.materials.map((m,i)=>({m,i}));
+  const imported=(learnData()?.course_materials||[]).filter(m=>m.chapter_id===chapter.id)
+    .map(({material},i)=>({m:material,i:i+1000}))
+    .sort((a,b)=>Number(b.m.course_type==="Lecture")-Number(a.m.course_type==="Lecture"));
+  const links=[...imported,...originals]
+    .filter(({m})=>(learnRemote(m.url)||learnRemote(m.drive_url)||learnLocal(m.local_path)||
+      learnRemote(m.filled_drive_url)||learnLocal(m.filled_path))&&LEARN_MATERIALS.some(([type])=>m.type===type))
+    .map(({m,i})=>({...m,i,active:i===index}));
+  if(chapter.body.trim()&&!links.length) links.push({type:"document",label:"章节正文",i:-1,active:true});
+  return links;
+}
+
+async function readLearning(force=false){
+  const user=S.user;
+  if(!user) return;
+  if(S.learning?.pending){
+    await S.learning.pending.catch(()=>{});
+    if(S.user!==user||!force) return;
+    return readLearning(true);
+  }
+  if(!force&&(S.learning?.data||S.learning?.error)) return;
+  const firstLoad=!learnData();
+  const request=Promise.resolve(sb.rpc("web_learning_snapshot"));
+  S.learning={...S.learning,pending:request,error:false};
+  try{
+    const result=await request;
+    if(result.error) throw result.error;
+    if(S.user===user) S.learning={data:result.data};
+  }catch(e){if(S.user===user) S.learning={...S.learning,pending:null,error:true};}
+  if(S.user!==user) return;
+  if(S.view==="learning"&&!S.session){
+    const active=document.activeElement;
+    const search=active?.id==="learn-q";
+    if(search){
+      const pos=active.selectionStart;render();$("#learn-q")?.focus({preventScroll:true});$("#learn-q")?.setSelectionRange(pos,pos);
+    }else if(firstLoad&&learnData()){
+      const scroll=load(userKey("scroll.learning"),0);
+      S.restoring=true;render();scrollTo(0,scroll);
+      requestAnimationFrame(()=>{S.restoring=false;});
+    }else render();
+  }
+  if(S.panel?.type==="learning-result"&&learnFind("requests",S.panel.id)&&
+    $("#sheet").querySelector('[data-act="learn-reload-result"]')&&learnFind("requests",S.panel.id).state!=="queued"){
+    learnResult(S.panel.id);
+  }
+  const pending=S.learningPanelRestore;
+  if(pending&&learnData()){
+    S.learningPanelRestore=null;
+    if($("#sheet").hidden) restoreLearningPanel(pending);
+  }
+}
+function learningView(){
+  const data=learnData(), state=learnState();
+  const header=detailNav("学习","home")+pageNote("learning");
+  if(!data) return header+(S.learning?.error?
+    `<p class="empty">学习资料读取失败。请重试，或等学习功能上线后再打开。</p>${learnBtn("reload","重试")}`:
+    '<p class="empty">正在读取学习资料…</p>');
+  const areaChoices=[["","所有方向"],...data.areas.map(a=>[a.id,a.title])];
+  const sortChoices=state.tab==="routes"?[["outline","按大纲顺序"],["name","按名称"]]:[["outline","最新在前"],["name","按名称"]];
+  return `${header}
+    ${learningNowView(state)}
+    ${selectedButtons("learn-tab",LEARN_TABS,state.tab,"","学习内容")}
+    <div class="learn-filters">
+      ${learnLabel("搜索",`<input type="text" role="searchbox" class="f" id="learn-q" value="${esc(state.q)}" placeholder="搜索当前列表">`)}
+      ${learnLabel("方向",`<select class="f" data-learn-filter="area">${learnOptions(areaChoices,state.area)}</select>`)}
+      ${state.tab!=="history"?learnLabel("排序",`<select class="f" data-learn-filter="sort">${learnOptions(sortChoices,state.sort)}</select>`):""}
+    </div>
+    ${state.tab==="routes"?learningRoutes(data,state):
+      state.tab==="interests"?learningInterests(data,state):
+      state.tab==="assessments"?learningAssessments(data,state):learningHistory(data,state)}`;
+}
+function learningNowView(state){
+  const recommendation=S.learningRecommendation;
+  const chapter=learnFind("chapters",recommendation?.chapter);
+  const resource=chapter&&learnLinks(chapter).find(m=>m.i===recommendation.index);
+  const extra=recommendation?.kind;
+  const extraRow=extra&&learnFind(extra==="terms"?"interests":"projects",recommendation.id);
+  const extraMaterial=extraRow?.sources?.[recommendation.index];
+  return `<section class="focus learn-now"><h2 class="title">现在学什么</h2>
+    <div class="learn-toolbar">${selectedButtons("learn-energy",[["high","精力高"],["low","精力低"]],state.energy,"","学习精力")}
+    ${learnLabel("手头有几分钟",`<input type="number" id="learn-limit" class="f" min="1" max="180" inputmode="numeric" placeholder="${learnMinutes()}" value="${esc(state.limit)}">`)}
+    <button type="button" class="btn primary" data-act="learn-recommend">现在学什么</button></div>
+    ${resource?`<div class="learn-recommendation" id="learn-pick"><strong>${esc(chapter.title)}</strong>
+      <p class="sub">${recommendation.minutes} 分钟 · ${esc(recommendation.reason)}</p>
+      ${learnMaterialLink(resource,resource.label||learnName(LEARN_MATERIALS,resource.type),chapter)||esc(resource.label)}
+      ${learnRelativeResume(chapter)}
+      ${learnBtn("start","开始计时",chapter.id,resource.i)}</div>`:
+      extraRow?`<div class="learn-recommendation" id="learn-pick"><strong>${esc(recommendation.title)}</strong>
+      <p class="sub">${learnName(LEARN_LANES,extra)} · ${recommendation.minutes} 分钟 · ${esc(recommendation.reason)}</p>
+      ${extraRow.explanation?`<p>${esc(extraRow.explanation)}</p>`:""}
+      ${extraMaterial?learnMaterialLink(extraMaterial,extraMaterial.label):""}
+      ${extra==="practice"?learnBtn("project","看项目",extraRow.id):""}
+      ${learnBtn("start-extra","开始计时",extraRow.id,extra)}</div>`:
+      recommendation?.empty?`<p class="sub" role="status">${esc(recommendation.empty)}</p>`:""}
+  </section>`;
+}
+function learningRoutes(data,state){
+  const areaRows=data.areas.filter(a=>!state.area||a.id===state.area);
+  const tracks=data.tracks.filter(t=>areaRows.some(a=>a.id===t.area_id));
+  const selected=tracks.find(t=>t.id===state.track);
+  const parallel=areaRows.find(a=>a.parallel&&a.id===state.parallelArea);
+  if(selected) return learningTrack(selected,data,state);
+  if(parallel) return learningParallel(parallel,data,state);
+  const visible=areaRows.filter(a=>matchesSearch(a.title,state.q)||tracks.some(t=>t.area_id===a.id&&
+    (matchesSearch(t.title,state.q)||data.chapters.some(c=>c.track_id===t.id&&matchesSearch(c.title,state.q)))));
+  return `<div class="chips">${learnBtn("edit","新增方向","area")}${learnBtn("course-import","导入学校课件")}</div>
+    <p class="sub">${visible.length} / ${data.areas.length} 个方向</p>
+    <div class="learn-directions">${visible.map(a=>{
+      const list=tracks.filter(t=>t.area_id===a.id);
+      const chapters=data.chapters.filter(c=>list.some(t=>t.id===c.track_id));
+      const done=chapters.filter(c=>c.completed_at).length, minutes=data.week[a.id]??0;
+      const shown=list.filter(t=>matchesSearch(a.title,state.q)||matchesSearch(t.title,state.q)||
+        chapters.some(c=>c.track_id===t.id&&matchesSearch(c.title,state.q)));
+      return `<section class="focus learn-direction"><h2>${esc(a.title)}</h2>
+        <p class="sub">${done} / ${chapters.length} 章完成 · 本周 ${fmtMin(minutes)} / ${fmtMin(a.weekly_minutes)}</p>
+        <progress value="${done}" max="${chapters.length||1}" aria-label="方向章节进度"></progress>
+        ${shown.length?`<div class="chips">${shown.map(t=>learnBtn("route",esc(t.title),t.id)).join("")}</div>`:
+          '<p class="sub">还没有学习路线。</p>'}
+        <div class="chips">${a.parallel?learnBtn("parallel","打开三个学习界面",a.id):""}
+          ${learnBtn("search","深度搜索找路线",a.id)}${learnBtn("school-route","关联学校课程",a.id)}${learnBtn("edit","编辑方向","area",a.id)}</div>
+        </section>`;
+    }).join("")}</div>
+    ${visible.length?"":`<p class="empty">${data.areas.length?"没有符合筛选条件的方向。":"还没有学习方向。可以先添加一个方向，或把感兴趣的名词记进兴趣库。"}</p>`}`;
+}
+function learningProjectCard(p){
+  return `<article class="learn-item"><strong>${esc(p.title)}</strong>
+    <p class="sub">${p.requires_code?"要写代码":"不写代码"} · ${p.completed_at?"已完成":p.own_plan?"已有我的规划":"待规划"}</p>
+    <div class="chips">${learnBtn("project","打开项目",p.id)}${learnBtn("edit","编辑项目","project",p.id)}</div></article>`;
+}
+function learningParallel(area,data,state){
+  const lane=state.lane||"terms", scoped={...state,area:area.id};
+  const tracks=data.tracks.filter(t=>t.area_id===area.id&&t.route_type!=="school");
+  const relevant=tracks.filter(t=>(t.lane||"principles")===lane);
+  const terms=data.interests.filter(i=>i.area_id===area.id||!i.area_id);
+  const projects=data.projects.filter(p=>tracks.some(t=>t.id===p.track_id));
+  const chapters=data.chapters.filter(c=>tracks.some(t=>t.id===c.track_id&&(t.lane||"principles")==="principles"));
+  const totals={terms:[terms.filter(i=>i.state!=="dismissed"&&i.understood_at).length,terms.filter(i=>i.state!=="dismissed").length],principles:[chapters.filter(c=>c.completed_at).length,chapters.length],
+    practice:[projects.filter(p=>p.completed_at).length,projects.length]};
+  const shown=relevant.filter(t=>matchesSearch(t.title,state.q)||data.chapters.some(c=>c.track_id===t.id&&
+    matchesSearch(c.title,state.q)));
+  if(state.sort==="name") shown.sort((a,b)=>a.title.localeCompare(b.title,"zh"));
+  const visibleProjects=projects.filter(p=>(!state.hide||!p.completed_at)&&matchesSearch(p.title,state.q))
+    .sort((a,b)=>Number(!!a.requires_code)-Number(!!b.requires_code)||(state.sort==="name"?a.title.localeCompare(b.title,"zh"):0));
+  const [done,total]=totals[lane];
+  const target=S.settings.learning_lane_goals?.[lane]??area.weekly_minutes??180;
+  const termFilter={...scoped,area:"",interest:state.termStatus||"all"};
+  return `<section class="focus learn-track">${learnBtn("parallel","‹ 所有方向")}
+    <h2>${esc(area.title)}</h2>${selectedButtons("learn-lane",LEARN_LANES,lane,area.id,"学习界面")}
+    <p class="sub">${done} / ${total} 完成 · 本周 ${fmtMin(data.lane_week?.[lane]||0)} / ${fmtMin(target)}</p>
+    <progress value="${done}" max="${total||1}" aria-label="${learnName(LEARN_LANES,lane)}进度"></progress>
+    <div class="chips">${learnBtn("search","深度搜索找路线",area.id)}</div>
+    ${lane!=="terms"?`<label class="setting-switch"><input type="checkbox" data-learn-filter="hide" ${state.hide?"checked":""}>隐藏已完成</label>`:""}
+  </section>
+  ${lane==="terms"?learningInterests({...data,interests:terms},termFilter,true):""}
+  ${lane==="practice"?`<section class="focus learn-track"><h3>项目实践</h3>
+    <p class="sub">${visibleProjects.length} / ${projects.length} 个项目</p>
+    ${visibleProjects.length?visibleProjects.map(learningProjectCard).join(""):'<p class="sub">当前没有可显示的项目。</p>'}</section>`:""}
+  ${shown.length?`<section class="focus learn-track"><h3>${lane==="terms"?"大图材料":"学习路线"}</h3>
+    <div class="chips">${shown.map(t=>learnBtn("route",esc(t.title),t.id)).join("")}</div></section>`:
+    lane==="principles"?'<p class="empty">当前没有可显示的原理路线。</p>':""}`;
+}
+function recommendedExtra(data,energy){
+  const parallel=data.areas.filter(a=>a.parallel);
+  if(!parallel.length) return [];
+  return [...data.interests.filter(i=>i.state!=="dismissed"&&!i.understood_at&&(!i.area_id||parallel.some(a=>a.id===i.area_id))&&(i.sources?.length||i.explanation))
+    .map(i=>({kind:"terms",id:i.id,title:i.title,index:(i.sources||[]).findIndex(m=>learnRemote(m.url)),reason:"先看一个术语，把它放回大图"})),
+    ...data.projects.filter(p=>!p.completed_at&&learnTrackLane(learnFind("tracks",p.track_id)))
+      .sort((a,b)=>Number(!!a.requires_code)-Number(!!b.requires_code)||a.title.localeCompare(b.title,"zh"))
+      .map(p=>({kind:"practice",id:p.id,title:p.title,index:-1,reason:p.requires_code?"继续编程项目":"先做一个不写代码的项目"}))
+      .filter(()=>energy!=="low")];
+}
+
+function learningTrack(t,data,state){
+  const all=data.chapters.filter(c=>c.track_id===t.id);
+  const list=all.filter(c=>(!state.hide||!c.completed_at)&&matchesSearch(c.title+" "+(c.unit||""),state.q));
+  if(state.sort==="name") list.sort((a,b)=>a.title.localeCompare(b.title,"zh"));
+  const projects=data.projects.filter(p=>p.track_id===t.id&&(!state.hide||!p.completed_at)&&matchesSearch(p.title,state.q))
+    .sort((a,b)=>Number(!!a.requires_code)-Number(!!b.requires_code)||(state.sort==="name"?a.title.localeCompare(b.title,"zh"):0));
+  const outlines=(data.course_materials||[]).filter(m=>m.track_id===t.id&&!m.chapter_id);
+  const school=t.route_type==="school";
+  return `<section class="focus learn-track">
+    ${learnBtn("route",state.parallelArea?"‹ 返回学习界面":"‹ 所有路线")}
+    <h2>${esc(t.title)}</h2><p class="sub">${learnSchoolCourseLabel(t)}${school?" · "+esc(t.school_course):""}</p>
+    <p class="sub">${all.filter(c=>c.completed_at).length} / ${all.length} 章完成 · 当前显示 ${list.length} 章</p>
+    <div class="chips">${learnBtn("edit","编辑路线","track",t.id)}${learnBtn("request","定计划",t.id,"plan")}
+    ${learnBtn("edit","新增章节","chapter",t.id)}</div>
+    ${t.outline?`<details data-learn-details="outline.${t.id}" ${load(userKey("learn-open.outline."+t.id),false)?"open":""}><summary>原始大纲</summary><pre>${esc(t.outline)}</pre></details>`:""}
+    ${learnLink(t.source_url,"打开原始路线")}
+    ${outlines.length?`<h3>Course outline</h3><ul class="steps">${outlines.map(({material:m})=>`<li>${learnMaterialLink(m,m.label)}</li>`).join("")}</ul>`:""}
+    <label class="setting-switch"><input type="checkbox" data-learn-filter="hide" ${state.hide?"checked":""}>隐藏已完成</label>
+  </section>
+  ${list.length?list.map(learningChapter).join(""):`<p class="empty">${all.length?"没有符合筛选条件的章节。":"这条路线还没有章节。"}</p>`}
+  <section class="focus learn-track"><h2>路线测验</h2>
+    <div class="chips">${LEARN_SCOPES.slice(1).map(([scope,label])=>learnBtn("request","生成"+label,t.id,scope)).join("")}</div>
+  </section>
+  <section class="focus learn-track"><h2>项目实践</h2>${learnBtn("edit","新增项目","project",t.id)}
+    ${projects.length?projects.map(learningProjectCard).join(""):
+      '<p class="sub">当前没有可显示的项目。</p>'}
+  </section>`;
+}
+function learningChapter(c){
+  const key=userKey("learnMaterial."+c.id);
+  const active=load(key,null);
+  const links=learnLinks(c,active);
+  const current=links.find(l=>l.active)||links[0];
+  const details="chapter."+c.id;
+  const track=learnFind("tracks",c.track_id);
+  const school=track?.route_type==="school";
+  const courses=school?learnCourseTasks(track.school_course).filter(t=>t.due_at).sort((a,b)=>{
+    const now=Date.now(), first=Number(dueOrder(a)<now)-Number(dueOrder(b)<now);
+    return first||Math.abs(dueOrder(a)-now)-Math.abs(dueOrder(b)-now);
+  }).slice(0,3):[];
+  const languages=LEARN_LANG.slice(1).filter(([lang])=>links.some(m=>m.language===lang));
+  return `<details class="focus learn-chapter" data-learn-details="${details}" ${load(userKey("learn-open."+details),false)?"open":""}>
+    <summary><span>${esc(c.title)}</span> <span class="sub">${c.completed_at?"已完成":links.length+" 份材料"}</span></summary>
+    ${c.unit?`<p class="sub">大章 · ${esc(c.unit)}</p>`:""}
+    <label class="setting-switch"><input type="checkbox" data-learn-chapter="${c.id}" ${c.completed_at?"checked":""}>完成章节</label>
+    ${c.body?`<div class="learn-original">${esc(c.body)}</div>`:""}
+    ${learnRelativeResume(c)}
+    ${school?`<div class="learn-item"><strong>近期作业</strong>
+      ${courses.length?`<ul class="steps">${courses.map(t=>`<li>${learnBtn("school",esc(schoolItemTitle(t)),track.id)} · ${esc(schoolDueLabel(t,Date.now()))}</li>`).join("")}</ul>`:'<p class="sub">这门课暂无有截止时间的作业。</p>'}
+      ${learnBtn("school","去学校页",track.id)}
+      ${learnBtn("supplement","找补充材料",c.id)}</div>`:""}
+    ${languages.length>1?selectedButtons("learn-language",languages,current?.language||"",c.id,"切换材料语言"):""}
+    ${current?`<div class="learn-materials" role="group" aria-label="切换章节材料">
+      ${links.map(m=>`<button type="button" class="chip" data-act="learn-material" data-id="${c.id}" data-v="${m.i}"
+        aria-pressed="${current.i===m.i}">${esc(learnName(LEARN_MATERIALS,m.type))} · ${esc(m.label||"打开材料")}</button>`).join("")}</div>
+      <div class="learn-toolbar">${learnMaterialLink(current,"打开"+learnName(LEARN_MATERIALS,current.type),c)}
+      ${current.preview_only?'<span class="sub">仅预览</span>':""}
+      ${learnBtn("start","开始计时",c.id,current.i)}</div>`:'<p class="sub">这一章还没有资料链接。</p>'}
+    ${!links.some(m=>m.type==="exercise"||m.exercise_text)?'<p class="sub">缺口：由 AI 出题</p>':""}
+    <div class="chips">${learnBtn("notes","打开笔记",c.id)}${learnBtn("edit","编辑章节和材料","chapter",c.id)}
+      ${learnBtn("request","生成章节 Quiz",c.id,"chapter")}</div>
+  </details>`;
+}
+function visibleInterests(data,state){
+  const list=data.interests.filter(i=>(!state.area||state.area===i.area_id)&&
+    (state.interest==="all"||state.interest===i.state||state.interest==="to-watch"&&i.state!=="dismissed"&&!i.understood_at||
+      state.interest==="understood"&&i.state!=="dismissed"&&i.understood_at)&&matchesSearch([i.title,i.source,i.note,i.map_area,i.explanation].join(" "),state.q));
+  if(state.sort==="name") list.sort((a,b)=>a.title.localeCompare(b.title,"zh"));
+  return list;
+}
+function learningInterests(data,state,termView=false){
+  const list=visibleInterests(data,state);
+  const select=load(userKey("learnSelected"),[]);
+  const draft=load(userKey("learnInterest"),{});
+  return `<form class="focus learn-track" data-learn-form="interest">
+    <h2>随手记一个名词</h2>
+    ${learnLabel("名词",`<input class="f" name="title" id="learn-interest-title" required maxlength="200" value="${esc(draft.title||"")}">`)}
+    <details data-learn-details="interest-source" ${load(userKey("learn-open.interest-source"),false)?"open":""}><summary>添加来源或备注</summary>
+      ${learnLabel("来源",`<input class="f" name="source" maxlength="600" value="${esc(draft.source||"")}">`)}
+      ${learnLabel("备注",`<textarea class="f" name="note" maxlength="3000">${esc(draft.note||"")}</textarea>`)}
+    </details><p class="err" data-learn-error role="alert"></p><button type="submit" class="btn primary">存进兴趣库</button></form>
+    ${selectedButtons(termView?"learn-term-state":"learn-interest-state",termView?
+      [["all","全部"],["to-watch","待看"],["understood","看懂了"],["dismissed","不学了"]]:
+      [...LEARN_STATES,["all","全部"]],state.interest,"","兴趣状态")}
+    <p class="sub">${list.length} / ${data.interests.length} 条 · 当前勾选 ${list.filter(i=>select.includes(i.id)).length} 条</p>
+    ${list.length?`<div class="chips">${learnBtn("select-visible","全选当前结果")}${learnBtn("batch","处理选中名词")}</div>`:""}
+    ${list.length?list.map(i=>{
+      const active=data.requests.find(r=>r.kind==="classify"&&r.target_id===i.id&&["queued","ready","failed"].includes(r.state));
+      return `<article class="focus learn-item">
+        <label class="setting-switch"><input type="checkbox" data-learn-interest="${i.id}" ${select.includes(i.id)?"checked":""}><strong>${esc(i.title)}</strong></label>
+        <p class="sub">${esc(termView?(i.state==="dismissed"?"不学了":i.understood_at?"看懂了":"待看"):learnName(LEARN_STATES,i.state))}${i.area_id?" · "+esc(learnFind("areas",i.area_id)?.title):""}</p>
+        ${i.source?`<p class="sub">${learnLink(i.source,"打开原来源")||esc(i.source)}</p>`:""}
+        ${i.note?`<p class="sub">${esc(i.note)}</p>`:""}
+        ${i.explanation?`<p>${esc(i.explanation)}</p>`:""}
+        ${i.map_area?`<p class="sub">大图 · ${esc(i.map_area)}</p>`:""}
+        ${i.sources?.length?`<ul class="steps">${i.sources.map(m=>`<li>${learnMaterialLink(m,m.label)}</li>`).join("")}</ul>`:""}
+        ${termView?`<div class="chips">${learnBtn("term-edit","编辑卡片",i.id)}
+          ${i.state!=="dismissed"?learnBtn("term-understood",i.understood_at?"改回待看":"看懂了",i.id):""}
+          ${i.state!=="dismissed"?learnBtn("term-dismiss","不学了",i.id):learnBtn("term-dismiss","恢复待看",i.id)}</div>`:""}
+        ${i.state==="pending"?learnBtn("request",active?.state==="queued"?"查看归类请求":active?"查看归类建议":"请帮我归类",i.id,"classify"):
+          active?.state==="ready"?learnBtn("feedback","这次不对",active.id):""}
+      </article>`;
+    }).join(""):`<p class="empty">${data.interests.length?"没有符合此筛选条件的名词。":"兴趣库还是空的。看到想了解的名词时，可以先记在这里。"}</p>`}`;
+}
+function learningRequestTitle(r){
+  const scope=r.input.scope;
+  if(r.kind==="deep_search"&&r.input.mode==="supplement")
+    return "课件补充资料 · "+(learnFind("chapters",r.target_id)?.title||"章节");
+  const c=["coach","resume"].includes(r.kind)||scope==="chapter"?learnFind("chapters",r.target_id):null;
+  const target=c||learnFind(r.kind==="classify"?"interests":r.kind==="deep_search"?"areas":"tracks",r.target_id);
+  const prefix=r.kind==="quiz"?learnName(LEARN_SCOPES,scope):({coach:"调整学习方式",plan:"学习计划",classify:"归类建议",resume:"识别学习位置",deep_search:"深度搜索找路线"})[r.kind];
+  return prefix+" · "+(target?.title||"学习资料")+(r.input.unit?" · "+r.input.unit:"");
+}
+function learningRowArea(r){
+  if(r.kind==="deep_search"&&r.input.mode!=="supplement") return r.target_id;
+  if(r.kind==="classify") return r.result?.area_id??learnFind("interests",r.target_id)?.area_id;
+  const chapter=learnFind("chapters",r.target_id);
+  return learnFind("tracks",chapter?.track_id??r.target_id)?.area_id;
+}
+function learningAssessments(data,state){
+  const rows=data.requests.filter(r=>(!state.area||state.area===learningRowArea(r))&&
+    matchesSearch(learningRequestTitle(r),state.q)&&(!state.requestState||r.state===state.requestState));
+  if(state.sort==="name") rows.sort((a,b)=>learningRequestTitle(a).localeCompare(learningRequestTitle(b),"zh"));
+  return `${learnLabel("处理状态",`<select class="f" data-learn-filter="requestState">
+    ${learnOptions([["","全部状态"],["queued","排队中"],["ready","已生成"],["failed","需补资料"],["applied","已排入日程"],["undone","已撤销"]],state.requestState||"")}</select>`)}
+    <p class="sub">${rows.length} / ${data.requests.length} 条</p>
+    ${rows.length?rows.map(r=>{
+      const attempt=data.attempts.find(a=>a.quiz_id===r.id);
+      const label=attempt?`得分 ${attempt.score}%`:
+        ({queued:"排队中",ready:"已生成",failed:"需补资料",applied:"已排入日程",undone:"已撤销"})[r.state];
+      return `<article class="focus learn-item"><strong>${esc(learningRequestTitle(r))}</strong>
+        <div class="learn-toolbar"><span class="sub">${label}</span>${learnBtn("result","打开",r.id)}</div></article>`;
+    }).join(""):`<p class="empty">${data.requests.length?"没有符合筛选条件的测验或计划。":"还没有测验或计划。可以在学习路线中生成。"}</p>`}`;
+}
+function learningHistory(data,state){
+  const rows=data.recent.filter(s=>{
+    const c=learnFind("chapters",s.learning_chapter_id)||learnFind("interests",s.learning_interest_id)||learnFind("projects",s.learning_project_id);
+    return (!state.area||(c?.area_id??learnFind("tracks",c?.track_id)?.area_id)===state.area)&&matchesSearch((c?.title||"")+" "+s.next_note,state.q);
+  });
+  return `<p class="sub">${rows.length} 条学习记录</p>${rows.length?rows.map(s=>{
+    const c=learnFind("chapters",s.learning_chapter_id)||learnFind("interests",s.learning_interest_id)||learnFind("projects",s.learning_project_id), next=S.tasks.find(t=>t.id===s.followup_task_id);
+    return `<article class="focus learn-item"><strong>${esc(c?.title||"学习章节")}</strong>
+      <p class="sub">${esc(ymd(new Date(s.ended_at)))} · ${fmtMin(s.minutes)} · ${s.learning_energy==="low"?"精力低":"精力高"}</p>
+      ${s.next_note?`<p>还想学 · ${esc(s.next_note)}</p>`:""}
+      ${next?`<div class="learn-toolbar"><span class="sub">${esc(next.title)} · ${esc(next.plan_date||"")}${next.plan_start?" "+esc(next.plan_start.slice(0,5)):" · 待定时"}</span>
+      ${learnBtn("task","打开后续任务",next.id)}</div>`:""}</article>`;
+  }).join(""):'<p class="empty">当前没有学习记录。完成一次学习后，时长和下次接着学的内容会显示在这里。</p>'}`;
+}
+
+function recommendLearning(data,energy,minutes,day,pending,forced=false){
+  if(minutes<1) return null;
+  const studied=new Set(data.recent.map(s=>s.learning_chapter_id));
+  const dayLimit=addDays(day,S.settings.learning_school_days??7);
+  const urgent=new Map();
+  for(const t of schoolTasks().filter(t=>t.due_at&&!t.submitted_at&&!["done","dropped"].includes(t.status))){
+    const dueDay=ymd(new Date(t.due_at));
+    if(dueDay<day||dueDay>dayLimit||dueOrder(t)<Date.now()) continue;
+    const key=learnCourseKey(schoolCourse(t));
+    if(!urgent.has(key)||urgent.get(key)>dueOrder(t)) urgent.set(key,dueOrder(t));
+  }
+  const due=c=>pending.find(t=>t.learning_chapter_id===c.id&&t.plan_date&&t.plan_date<=day&&t.status==="todo");
+  const candidates=data.chapters.flatMap(c=>{
+    const task=due(c);
+    const review=!!c.completed_at||c.studied||studied.has(c.id);
+    const track=data.tracks.find(t=>t.id===c.track_id);
+    const lane=learnTrackLane(track);
+    const deadline=track?.route_type==="school"?urgent.get(learnCourseKey(track.school_course)):null;
+    if(energy==="low"&&!review&&!deadline&&!lane) return [];
+    const eligible=learnLinks(c).filter(m=>energy!=="low"||
+      (review||deadline?["video","document","book"].includes(m.type):m.type==="video"));
+    if(!eligible.length) return [];
+    const selected=load(userKey("learnMaterial."+c.id),null);
+    const resource=energy==="low"?eligible.find(m=>m.type==="video"&&m.i===selected)||eligible.find(m=>m.type==="video")||eligible[0]:
+      eligible.find(m=>m.i===selected)||eligible[0];
+    return [{c,resource,task,lane,deadline,rank:task?0:c.completed_at?3:review?1:2}];
+  }).sort((a,b)=>(a.deadline??Infinity)-(b.deadline??Infinity)||a.rank-b.rank||(a.task?.plan_date||"").localeCompare(b.task?.plan_date||"")||
+    a.c.position-b.c.position||a.c.id.localeCompare(b.c.id));
+  let best=candidates[0];
+  const previous=load(userKey("learnLastLane"),data.recent.find(s=>s.learning_lane)?.learning_lane||"");
+  if(!forced&&!best?.deadline){
+    const extras=recommendedExtra(data,energy);
+    const available=Object.fromEntries(LEARN_LANES.flatMap(([lane])=>{
+      const chapter=candidates.find(c=>c.lane===lane);
+      const extra=extras.find(e=>e.kind===lane);
+      return chapter||extra?[[lane,extra||chapter]]:[];
+    }));
+    const keys=LEARN_LANES.map(([key])=>key);
+    const order=energy==="low"?keys:keys.map((_,i)=>keys[(keys.indexOf(previous)+1+i)%keys.length]);
+    const next=order.find(lane=>lane!==previous&&available[lane]);
+    const pick=available[next];
+    if(pick&&(best?.lane||!best||best.rank>0)){
+      if(pick.kind) return {...pick,lane:pick.kind,minutes};
+      best=pick;
+    }else if(!pick&&previous&&available[previous]&&(!best||best.lane===previous)){
+      best=candidates.find(c=>!c.lane);
+      if(!best) return {empty:"目前只有上次推荐的界面有适合的内容。你可以打开那个界面继续。"};
+    }
+  }
+  if(!best) return null;
+  return {chapter:best.c.id,index:best.resource.i,minutes,task:best.task?.id,lane:best.lane,
+    reason:best.deadline?"这门课近期有考试或作业截止":best.task?.learning_review_step?"该复习这一章了":
+      energy==="low"?(best.resource.type==="video"?"看一段熟悉的视频":"复习已学过的内容"):
+        best.c.completed_at?"回顾学过的内容":"沿路线接着学"};
+}
+async function showLearningRecommendation(){
+  if(!beginWrite()) return;
+  try{
+    const state=learnState();
+    const events=await q(sb.from("events").select("*"),"没读到固定日程");
+    const now=new Date(), day=ymd(now);
+    const nowMinute=Math.ceil(wallMinutes(now)+(now.getSeconds()+now.getMilliseconds()/1000)/60);
+    const pending=S.tasks.filter(t=>t.learning_chapter_id&&t.status==="todo")
+      .sort((a,b)=>(a.plan_date||"9999").localeCompare(b.plan_date||"9999")||
+        (a.plan_start||"24:00").localeCompare(b.plan_start||"24:00"));
+    const openLearning=pending.filter(t=>t.plan_date===day&&t.plan_start&&hm(t.plan_start)<=nowMinute&&
+      nowMinute<hm(t.plan_start)+taskMinutes(t)).sort((a,b)=>hm(a.plan_start)-hm(b.plan_start))[0];
+    const busy=S.tasks.filter(t=>t!==openLearning);
+    const immediate=freeSlots(day,events,busy,S.settings).find(([start])=>start===nowMinute);
+    const requested=state.limit===""?learnMinutes():Number(state.limit);
+    const minutes=Math.max(0,Math.min(180,Math.floor(requested)||0,immediate?immediate[1]-immediate[0]:0));
+    const pool=openLearning?{...learnData(),chapters:learnData().chapters.filter(c=>c.id===openLearning.learning_chapter_id)}:learnData();
+    S.learningRecommendation=recommendLearning(pool,state.energy,minutes,day,openLearning?[openLearning]:pending,!!openLearning)||{empty:
+      !minutes?"现在到下一段日程或休息前没有可用时间。":
+      !pool.chapters.length?"先在路线里添加带资料的章节。":
+      state.energy==="low"?"还没有可轻松复习的章节。这次可以先休息。":"现有章节还没有可打开的资料。"};
+    if(S.learningRecommendation.lane) save(userKey("learnLastLane"),S.learningRecommendation.lane);
+    render();
+  }catch(e){}finally{S.busy=false;}
+}
+
+function learnTermEditor(id){
+  const item=learnFind("interests",id);
+  if(!item) return;
+  const draft={...item,...load(learnDraftKey("term-edit",id),{})};
+  openSheet(`<form class="learn-track" data-learn-form="term-edit" data-id="${id}"><h2>${esc(item.title)}</h2>
+    ${learnField(["explanation","一句话解释","text",500],draft.explanation)}
+    ${learnField(["map_area","属于大图的哪一块","text",200],draft.map_area)}
+    ${[0,1,2].map(i=>`<fieldset class="learn-resource"><legend>来源 ${i+1}</legend>
+      ${learnField(["label-"+i,"来源名称","text",200],draft["label-"+i]??item.sources?.[i]?.label)}
+      ${learnField(["url-"+i,"短视频或课程链接","url",1000],draft["url-"+i]??item.sources?.[i]?.url)}</fieldset>`).join("")}
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button class="btn primary" type="submit">保存卡片</button>${actionButton("close-sheet","关闭")}</div>
+  </form>`,{type:"learning-term-edit",id});
+}
+function learnNotesSheet(id){
+  const c=learnFind("chapters",id);
+  if(!c) return;
+  const software=learnFind("tracks",c.track_id)?.default_notes||"obsidian";
+  const draft=load(learnDraftKey("notes",id),{});
+  const url=learnNoteUrl(c.note_url)||LEARN_NOTE_HOME[software];
+  openSheet(`<form class="learn-track" data-learn-form="notes" data-id="${id}">
+    <h2>${esc(c.title)}的笔记</h2>
+    <p><a href="${esc(url)}" ${learnRemote(url)?'target="_blank" rel="noopener noreferrer"':""}>${c.note_url?"打开笔记":"打开 "+learnName(LEARN_NOTES,software)}</a></p>
+    ${c.note_url?"":'<p class="sub">在笔记软件里找到这一章的笔记后，把链接贴到这里。</p>'}
+    ${learnField(["note_url","笔记链接","text",1500],draft.note_url??c.note_url)}
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button class="btn primary" type="submit">保存链接</button>${actionButton("close-sheet","关闭")}</div>
+  </form>`,{type:"learning-notes",id});
+}
+function learnSiteSettings(st,draft){
+  const defaults=["bilibili.com","youtube.com","youtu.be","notion.so","goodnotes.com","drive.google.com"];
+  const sites=st.learning_sites||{};
+  const hosts=[...new Set([...defaults,...Object.keys(sites)])];
+  return `<details data-learn-details="site-settings" ${load(userKey("learn-open.site-settings"),false)?"open":""}>
+    <summary>按网站选择 App 或网页</summary>
+    <table class="learn-sites"><thead><tr><th scope="col">网站</th><th scope="col">手机和 iPad</th></tr></thead>
+    <tbody>${hosts.map(host=>`<tr><th scope="row">${esc(host)}</th><td><select class="f" aria-label="${esc(host)}的打开方式" name="site-${esc(host)}">
+      ${learnOptions([["app","优先 App"],["web","网页"]],draft["site-"+host]??sites[host]??"app")}</select></td></tr>`).join("")}</tbody></table>
+    ${learnField(["extra-site","添加网站域名","text",253],draft["extra-site"])}
+    ${learnLabel("新网站的打开方式",`<select class="f" name="extra-site-mode">${learnOptions([["app","优先 App"],["web","网页"]],draft["extra-site-mode"]||"app")}</select>`)}
+  </details>`;
+}
+async function learnCourseCommit(action,id){
+  const key=learnDraftKey("course-preview"), rows=load(key,null);
+  if(action==="apply"&&!rows) return;
+  if(action==="undo"&&!confirm("撤销这次课件导入？")) return;
+  await learnWrite($("#sheet").querySelector("form"),async()=>{
+    const result=await learnRpc("course_import",{p_batch:id||learnOperationId(key+".op",rows),p_action:action,
+      p_rows:action==="apply"?rows:[]},"课件导入未保存");
+    if(action==="apply"){
+      save(key,null);save(key+".op",null);save(learnDraftKey("course-import"),null);
+      toast(result.count?"课件已导入":"课件已是最新");
+    }else toast("已撤销课件导入");
+    await readLearning(true);
+    learnCourseImportSheet();
+  },{close:false,refresh:false});
+}
+async function learnSearchImport(area,candidate){
+  if(!candidate) return;
+  const key=learnDraftKey("search-import",area);
+  await learnWrite($("#sheet").querySelector("form"),async()=>{
+    const route=await learnRpc("import_route",{p_id:learnOperationId(key,candidate),p_area:area,p_candidate:candidate},"路线未导入");
+    learnSave({tab:"routes",track:route,q:"",area:"",lane:candidate.lane,parallelArea:learnFind("areas",area)?.parallel?area:""});
+    toast("路线和原始大纲已导入");
+  });
+}
+
+const LEARN_ROUTE_TYPES=[["self","自学"],["school","学校课程"]];
+const LEARN_EDITORS={
+  area:{table:"learning_areas",section:"areas",label:"方向",fields:[
+    ["title","方向名称","text",150,true],["weekly_minutes","每周目标（分钟）","number",10080,true,5],
+    ["parallel","启用术语、原理、动手三个界面","checkbox",0]]},
+  track:{table:"learning_tracks",section:"tracks",label:"路线",parent:"area_id",fields:[
+    ["title","路线名称","text",150,true],["source_url","原始路线链接","url",1000],["outline","原始大纲","textarea",100000],
+    ["route_type","路线类型","choice",LEARN_ROUTE_TYPES],["school_course","学校页课程名称","text",120],
+    ["default_notes","默认笔记软件","choice",LEARN_NOTES],["lane","所属学习界面","choice",LEARN_LANES]]},
+  chapter:{table:"learning_chapters",section:"chapters",label:"章节",parent:"track_id",fields:[
+    ["title","章节名称","text",200,true],["unit","所属大章（可选）","text",150],["position","大纲中的顺序","number",100000,true,1],
+    ["body","章节正文或笔记","textarea",100000],["note_url","笔记链接","text",1500],
+    ["resume_text","上次停在哪","text",3000],["resume_seconds","视频时间（总秒数，可选）","number",86400],
+    ["resume_episode","视频集数（可选）","number",9999,false,1]]},
+  project:{table:"learning_projects",section:"projects",label:"项目",parent:"track_id",fields:[
+    ["title","项目名称","text",200,true],["guide","原始引导与步骤","textarea",100000,true],
+    ["requires_code","需要写代码","checkbox",0]]}
+};
+const learnDraftKey=(kind,id="")=>userKey("learnDraft."+kind+"."+id);
+function learnField([name,label,type,max,required=false,min=0],value){
+  const attrs=`class="f" name="${name}" id="learn-field-${name}" ${required?"required":""}`;
+  if(type==="choice") return learnLabel(label,`<select ${attrs}>${learnOptions(max,value??max[0][0])}</select>`);
+  if(type==="checkbox") return `<label class="setting-switch"><input type="checkbox" name="${name}" id="learn-field-${name}" ${value?"checked":""}>${label}</label>`;
+  const field=type==="textarea"?`<textarea ${attrs} maxlength="${max}">${esc(value??"")}</textarea>`:
+    `<input ${attrs} type="${type}" ${type==="number"?`min="${min}" max="${max}" step="1"`:`maxlength="${max}"`} value="${esc(value??"")}">`;
+  return learnLabel(label,field);
+}
+function learnEditor(kind,id,mode=""){
+  const config=LEARN_EDITORS[kind];
+  if(!config) return;
+  const row=learnFind(config.section,id);
+  const parent=row?.[config.parent]??id;
+  const key=learnDraftKey(kind,id);
+  const ordered=kind==="chapter"?(learnData()?.chapters||[]).filter(c=>c.track_id===parent).map(c=>c.position):[];
+  const base={route_type:mode==="school"?"school":"self",default_notes:"obsidian",lane:"principles",weekly_minutes:180,position:Math.min(100000,Math.max(0,...ordered)+1),...row};
+  const draft={...base,...load(key,{})};
+  const materials=draft.materials||[];
+  openSheet(`<form class="learn-track" data-learn-form="edit" data-kind="${kind}" data-id="${esc(id)}">
+    <h2>${row?"编辑":"新增"}${config.label}</h2>
+    ${config.fields.filter(([name])=>name!=="school_course").map(field=>learnField(field,draft[field[0]])).join("")}
+    ${kind==="track"?learnLabel("关联学校页课程",`<select class="f" name="school_course" id="learn-field-school_course">
+      ${learnOptions([["","选择一门课程"],...[...new Set([...schoolTasks().map(schoolCourse),...S.outlines.map(o=>o.course),row?.school_course]
+        .filter(c=>c&&c!==UNCLASSIFIED_COURSE))].sort().map(c=>[c,c])],draft.school_course||"")}</select>`):""}
+    ${kind==="chapter"?`<div class="learn-track"><h3>章节材料</h3>
+      ${materials.map((m,i)=>`<fieldset class="learn-resource">
+        <legend>材料 ${i+1}</legend>
+        ${learnLabel("类型",`<select class="f" name="material-type-${i}">${learnOptions(LEARN_MATERIALS,m.type)}</select>`)}
+        ${learnField([`material-label-${i}`,"材料名称","text",200,true],m.label)}
+        ${learnField([`material-url-${i}`,"原始网页链接","url",1000],m.url)}
+        ${learnField([`material-path-${i}`,"本地路径","text",1500],m.local_path)}
+        ${learnField([`material-drive-${i}`,"Google Drive 链接","url",1000],m.drive_url)}
+        ${learnField([`material-language-${i}`,"语言","choice",LEARN_LANG],m.language)}
+        <details><summary>粘贴出题材料</summary>
+          ${learnField([`material-exercise-${i}`,"材料自带练习","textarea",15000],m.exercise_text)}
+          ${learnField([`material-text-${i}`,"文档或课件正文","textarea",15000],m.document_text)}
+          ${learnField([`material-transcript-${i}`,"视频字幕","textarea",15000],m.transcript)}
+        </details>
+        ${learnBtn("remove-material","移除这行",String(i))}
+      </fieldset>`).join("")}
+      ${materials.length<40?learnBtn("add-material","添加一份材料"):""}
+    </div>`:""}
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button class="btn primary" type="submit">保存</button>${actionButton("close-sheet","关闭")}</div>
+  </form>`,{type:"learning-editor",kind,id,mode});
+}
+function learnValues(form){
+  return Object.fromEntries([...form.querySelectorAll("[name]")].filter(field=>field.getAttribute("type")!=="radio"||field.checked).map(field=>[field.getAttribute("name"),
+    field.getAttribute("type")==="checkbox"?field.checked:field.value]));
+}
+function learnEditDraft(form){
+  const config=LEARN_EDITORS[form.dataset.kind];
+  const values=learnValues(form);
+  const draft=Object.fromEntries(config.fields.map(([name])=>[name,values[name]]));
+  if(form.dataset.kind==="chapter"){
+    draft.materials=Object.keys(values).filter(k=>k.startsWith("material-type-")).map(k=>{
+      const i=k.slice(14);
+      const keys={label:"label",url:"url",path:"local_path",drive:"drive_url",language:"language",
+        exercise:"exercise_text",text:"document_text",transcript:"transcript"};
+      return {type:values[k],...Object.fromEntries(Object.entries(keys).flatMap(([input,key])=>{
+        const value=values["material-"+input+"-"+i];return value?[[key,value]]:[];
+      }))};
+    });
+  }
+  return draft;
+}
+async function learnWrite(form,write,{close=true,refresh=true}={}){
+  if(!beginWrite()) return;
+  const btn=form?.querySelector('[type="submit"]');
+  if(btn) btn.disabled=true;
+  const error=form?.querySelector("[data-learn-error]");
+  if(error) error.textContent="";
+  try{
+    await write();
+    if(close) closeSheet();
+    S.learningRecommendation=null;
+    if(refresh) await readLearning(true);
+    else render();
+  }catch(e){
+    if(error) error.textContent=e.message||"没保存上。";
+  }finally{
+    S.busy=false;
+    if(btn) btn.disabled=false;
+  }
+}
+async function learnUpsert(table,id,data){
+  await q(sb.from(table).upsert({id,user_id:S.user.id,...data},{onConflict:"id",ignoreDuplicates:true}),"没保存上");
+}
+function learnOperationId(key,value){
+  const signature=JSON.stringify(value);
+  const retry=load(key,null);
+  if(retry?.signature===signature) return retry.id;
+  const id=crypto.randomUUID();
+  save(key,{id,signature});
+  return id;
+}
+async function saveLearnEditor(form){
+  const {kind,id}=form.dataset, config=LEARN_EDITORS[kind];
+  const row=learnFind(config.section,id);
+  const key=learnDraftKey(kind,id);
+  const draft=learnEditDraft(form);
+  await learnWrite(form,async()=>{
+    if(!draft.title.trim()) throw new Error("请填写名称。");
+    if(draft.source_url&&!learnLink(draft.source_url,"来源")) throw new Error("请输入可打开的原始路线链接。");
+    if(draft.materials?.some(m=>!m.label?.trim()||!(m.url||m.drive_url||m.local_path)||
+      m.url&&!learnRemote(m.url)||m.drive_url&&!learnRemote(m.drive_url)||m.local_path&&!learnLocal(m.local_path)))
+      throw new Error("每份材料需要名称和有效的网页、Drive 链接或本地路径。");
+    if(draft.note_url&&!learnNoteUrl(draft.note_url)) throw new Error("请输入有效的笔记链接。");
+    if(kind==="track"&&draft.route_type==="school"&&!draft.school_course) throw new Error("请选择学校页里的课程。");
+    if(kind==="track"&&!row&&draft.route_type!=="school") throw new Error("请从「深度搜索找路线」导入自学路线。");
+    if(kind==="project"&&!draft.guide.trim()) throw new Error("请填写项目引导。");
+    const values={...draft,title:draft.title.trim()};
+    for(const [name,,type] of config.fields) if(type==="number") values[name]=values[name]===""?null:Number(values[name]);
+    if(kind==="track"&&values.route_type!=="school") values.school_course="";
+    if(kind==="chapter"&&row&&(draft.resume_text!==(row.resume_text||"")||values.resume_seconds!==(row.resume_seconds??null)||
+      values.resume_episode!==(row.resume_episode??null))){
+      Object.assign(values,{resume_request:null,resume_source:""});
+      if(!draft.resume_text.trim()) Object.assign(values,{resume_seconds:null,resume_episode:null});
+    }
+    if(row) await q(sb.from(config.table).update(values).eq("id",id).select("id").single(),"没保存上");
+    else{
+      if(config.parent) values[config.parent]=id;
+      await learnUpsert(config.table,learnOperationId(key+".op",values),values);
+    }
+    save(key,null);save(key+".op",null);
+    toast("已保存");
+  });
+}
+function learnBatchSheet(ids){
+  const options=(learnData()?.areas||[]).map(a=>[a.id,a.title]);
+  const key=learnDraftKey("batch"), draft=load(key,{});
+  openSheet(`<form class="learn-track" data-learn-form="batch">
+    <h2>处理 ${ids.length} 个名词</h2>
+    ${learnLabel("状态",`<select class="f" name="state">${learnOptions(LEARN_STATES,draft.state||"classified")}</select>`)}
+    ${learnLabel("归入方向（设为已归类时填写）",`<select class="f" name="area">
+      ${learnOptions([["","选一个方向"],...options],draft.area||"")}</select>`)}
+    ${!options.length?'<p class="sub">还没有学习方向。添加方向后可以在这里归类。</p>':""}
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button type="submit" class="btn primary">应用</button>${actionButton("close-sheet","关闭")}</div>
+  </form>`,{type:"learning-batch",ids});
+}
+function learnSettingsSheet(){
+  const st=S.settings, draft=load(learnDraftKey("settings"),{});
+  const areas=learnData()?.areas||[];
+  const days=(st.learning_review_days??[1,3,7,14]).join(", ");
+  const hosts=(st.learning_source_hosts??[]).join(", ");
+  openSheet(`<form class="learn-track" data-learn-form="settings">
+    <h2>学习设置</h2>
+    ${learnField(["minutes","默认每次学习分钟数","number",180,true,5],draft.minutes??learnMinutes())}
+    ${learnField(["pass","及格分数（%）","number",100,true,1],draft.pass??st.learning_pass??70)}
+    ${learnField(["days","复习间隔（天，用逗号分开）","text",60,true],draft.days??days)}
+    ${learnField(["hosts","推荐资料的网站域名（用逗号分开）","textarea",3000,true],draft.hosts??hosts)}
+    ${areas.map(a=>learnField(["weekly-"+a.id,esc(a.title)+"每周目标（分钟）","number",10080,true,5],draft["weekly-"+a.id]??a.weekly_minutes)).join("")}
+    ${learnField(["school_days","学校课程优先天数","number",90,true,0],draft.school_days??st.learning_school_days??7)}
+    ${LEARN_LANES.map(([lane,label])=>learnField(["lane-"+lane,label+"每周目标（分钟）","number",10080,true,5],
+      draft["lane-"+lane]??st.learning_lane_goals?.[lane]??180)).join("")}
+    ${learnSiteSettings(st,draft)}
+    ${learnData()?.tracks.length?`<details data-learn-details="note-settings" ${load(userKey("learn-open.note-settings"),false)?"open":""}>
+      <summary>各路线的默认笔记软件</summary>
+      ${learnData().tracks.map(t=>learnField(["notes-"+t.id,esc(t.title),"choice",LEARN_NOTES],draft["notes-"+t.id]??t.default_notes)).join("")}</details>`:""}
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button type="submit" class="btn primary">保存</button>${actionButton("settings","返回设置")}</div>
+  </form>`,{type:"learning-settings"});
+}
+function learnProjectSheet(id){
+  const p=learnFind("projects",id);
+  if(!p) return;
+  const draft=load(learnDraftKey("project-work",id),{});
+  openSheet(`<form class="learn-track" data-learn-form="project-work" data-id="${id}">
+    <h2>${esc(p.title)}</h2><p class="sub">${p.requires_code?"要写代码":"不写代码"}</p>
+    ${learnField(["own_plan","我的项目规划","textarea",50000],draft.own_plan??p.own_plan)}
+    <details data-learn-details="guide.${id}" ${load(userKey("learn-open.guide."+id),false)?"open":""}>
+      <summary>展开引导步骤</summary><pre>${esc(p.guide)}</pre></details>
+    ${learnField(["comparison","与引导相比，我保留或调整了什么？","textarea",50000],draft.comparison??p.comparison)}
+    <label class="setting-switch"><input type="checkbox" name="completed" ${(draft.completed??!!p.completed_at)?"checked":""}>项目已完成</label>
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button type="submit" class="btn primary">保存项目进展</button>${actionButton("close-sheet","关闭")}</div>
+  </form>`,{type:"learning-project",id});
+}
+function learnRequestSheet(id,scope,again=false){
+  const kind=["plan","classify"].includes(scope)?scope:"quiz";
+  const matches=learnData()?.requests.filter(r=>r.target_id===id&&r.kind===kind&&(kind!=="quiz"||r.input.scope===scope))||[];
+  const existing=matches.find(r=>r.state==="queued")||(!again&&matches[0]);
+  if(existing) return learnResult(existing.id);
+  const key=learnDraftKey("request",id+"."+scope), draft=load(key,{});
+  const target=learnFind(kind==="classify"?"interests":scope==="chapter"?"chapters":"tracks",id);
+  if(!target) return;
+  const units=scope==="unit"?[...new Set(learnData().chapters.filter(c=>c.track_id===id&&c.unit).map(c=>c.unit))]:[];
+  const title=kind==="plan"?"定学习计划":kind==="classify"?"归类兴趣":"生成"+learnName(LEARN_SCOPES,scope);
+  openSheet(`<form class="learn-track" data-learn-form="request" data-id="${id}" data-scope="${scope}">
+    <h2>${title}</h2><p class="sub">${esc(target.title)}</p>
+    ${kind==="plan"?learnField(["level","我的当前水平","textarea",3000,true],draft.level)+
+      learnField(["goal","我想怎么学、希望达到什么目标","textarea",3000,true],draft.goal):""}
+    ${units.length?learnLabel("大章",`<select class="f" name="unit">${learnOptions(units.map(u=>[u,u]),draft.unit||units[0])}</select>`):""}
+    ${kind==="quiz"?'<p class="sub">测验根据已保存的章节资料生成。章节正文或笔记越具体，题目越贴近学过的内容。</p>':""}
+    ${kind==="classify"?'<p class="sub">会给方向、前置知识和可比较的候选来源。</p>':""}
+    <p class="sub">云端助手在多伦多时间 08:00–23:00 的整点处理，你可以离开页面。</p>
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button class="btn primary" type="submit">提交请求</button>${actionButton("close-sheet","关闭")}</div>
+  </form>`,{type:"learning-request",id,scope,again});
+}
+const learnPreviewKey=id=>userKey("learnPreview."+id);
+function learnResult(id){
+  const r=learnFind("requests",id);
+  if(!r) return;
+  const result=r.result||{};
+  const showFeedback=["ready","failed","applied","undone"].includes(r.state);
+  let body="";
+  if(r.state==="queued"){
+    body=`<p class="sub" role="status">${r.kind==="deep_search"?"搜索请求已保存，等待 T-026 接入处理。":"排队中。刷新或离开页面后，请求仍会继续处理。"}</p>
+      <div class="chips">${learnBtn("reload-result","刷新状态",id)}${learnBtn("cancel","取消请求",id)}</div>`;
+  }else if(r.state==="failed"){
+    body=`<p class="warnbox">${esc(result.reason_unavailable)}</p>`;
+  }else if(r.kind==="plan"){
+    const preview=load(learnPreviewKey(id),null);
+    body=`<p class="learn-original">${esc(result.summary)}</p>
+      ${r.state==="applied"?`<p class="note">这份计划已排入任务和日程。</p>${learnBtn("undo","撤销这份计划",id)}`:
+        r.state==="undone"?'<p class="sub">这份计划已撤销。</p>':
+        `<ol class="steps">${result.steps.map(item=>`<li>第 ${item.week} 周 · ${esc(learnFind("chapters",item.chapter_id)?.title)} · ${item.minutes} 分钟
+          <div class="sub">${esc(item.reason)}</div></li>`).join("")}</ol>
+          ${learnBtn("preview",preview?"重新计算可用空档":"预览任务与日程",id)}
+          ${preview?`<ol class="steps" id="learn-plan-slots">${preview.slots.map(slot=>`<li>${esc(slot.title)} · ${esc(slot.day)}
+            ${slot.start?esc(slot.start.slice(0,5)):"· 尚无空档，保留为待定时任务"}</li>`).join("")}</ol>
+            ${learnBtn("apply","确认排入日程",id)}`:""}`}`;
+  }else if(r.kind==="quiz"){
+    body=`<div class="learn-item"><strong>出题依据</strong>
+      ${result.sources?.length?`<ul class="steps">${result.sources.map(m=>`<li>${esc(m.title)} · ${esc(m.kind)}</li>`).join("")}</ul>`:
+        '<p class="sub">这套题生成时没有保存材料出处。</p>'}
+      ${result.unavailable?.length?`<ul class="steps">${result.unavailable.map(m=>`<li>${esc(m.title)} · ${esc(m.reason)}</li>`).join("")}</ul>`:""}</div>${learnQuiz(r)}`;
+  }else if(r.kind==="classify"){
+    const current=learnFind("interests",r.target_id);
+    const area=learnFind("areas",result.area_id);
+    body=`<p class="note">${esc(area?.title)}</p><p>${esc(result.reason)}</p>
+      <p class="sub">前置知识 · ${esc(result.prerequisites.join("、")||"无特定前置要求")}</p>
+      <ul class="steps">${result.candidates.map(c=>`<li>${learnLink(c.url,c.title)}<p class="sub">${esc(c.features)}</p></li>`).join("")}</ul>
+      ${area&&current?.state==="pending"?learnBtn("accept-area","应用归类",id):""}`;
+  }else if(r.kind==="resume"){
+    body=`<p>原话 · ${esc(r.input.note)}</p><p class="note">从 ${esc(result.text)} 继续</p>
+      ${learnBtn("edit","手动修改位置","chapter",r.target_id)}`;
+  }else if(r.kind==="deep_search"){
+    const supplement=r.input.mode==="supplement";
+    body=`<p>${esc(r.input.query)}</p>
+      ${result.candidates?.map((c,i)=>`<div class="learn-item">${learnLink(c.source_url,c.title)}
+        ${supplement?learnBtn("supplement-add","加入章节",id,i):learnBtn("search-result-import","导入这条路线",id,i)}</div>`).join("")||""}`;
+  }else if(r.kind==="coach"){
+    const material=learnFind("chapters",r.target_id)?.materials[result.material_index];
+    body=`<p>${esc(result.reason)}</p><p class="note">${esc(result.action)}</p>
+      ${material?learnLink(material.url,material.label):""}`;
+  }
+  openSheet(`<div class="learn-track">
+    <h2>${esc(learningRequestTitle(r))}</h2>${body}
+    <div class="chips">${showFeedback?learnBtn("feedback","这次不对",id):""}
+      ${showFeedback&&["quiz","classify","plan"].includes(r.kind)?learnBtn("request-again","重新生成",r.target_id,r.input.scope||r.kind):""}
+      ${S.session?.learning_chapter_id&&r.kind==="quiz"&&learnData().attempts.some(a=>a.quiz_id===id)?
+        learnBtn("stop","今天就学到这里"):""}
+      ${actionButton("close-sheet","关闭")}</div>
+  </div>`,{type:"learning-result",id});
+}
+function learnQuiz(r){
+  const attempt=learnData().attempts.find(a=>a.quiz_id===r.id);
+  const questions=r.result.questions;
+  const draft=load(learnDraftKey("quiz",r.id),{});
+  if(attempt) return `<section class="learn-track"><p class="note">得分 ${attempt.score}% · ${attempt.score>=attempt.pass_mark?"通过":"未通过"} · 及格线 ${attempt.pass_mark}%</p>
+    ${attempt.mistakes.length?`<h3>错题回顾</h3><ol class="steps">${attempt.mistakes.map(i=>{
+      const q=questions[i];return `<li>${esc(q.prompt)}<p class="sub">你的答案 · ${esc(q.choices[attempt.answers[i]])}<br>
+        正确答案 · ${esc(q.choices[q.answer])}</p><p>${esc(q.explanation)}</p></li>`;
+    }).join("")}</ol>`:'<p class="sub">本次没有错题。</p>'}
+    ${r.input.scope==="chapter"?'<p class="sub">今天的学习任务就到此结束啦。想继续时，可以先看看后面的日程。</p>':""}
+    </section>`;
+  return `<form class="learn-track" data-learn-form="quiz" data-id="${r.id}">
+    ${questions.map((question,i)=>`<fieldset class="learn-question">
+      <legend>${i+1}. ${esc(question.prompt)}</legend>
+      ${question.choices.map((choice,j)=>`<label class="setting-switch"><input type="radio" name="answer-${i}" value="${j}" required
+        ${String(j)===String(draft["answer-"+i])?"checked":""}>${esc(choice)}</label>`).join("")}
+    </fieldset>`).join("")}
+    <p class="err" data-learn-error role="alert"></p>
+    <button type="submit" class="btn primary">提交测验</button>
+  </form>`;
+}
+function learnFeedbackSheet(id){
+  const r=learnFind("requests",id);
+  if(!r) return;
+  const draft=load(learnDraftKey("feedback",id),{});
+  openSheet(`<form class="learn-track" data-learn-form="feedback" data-id="${id}">
+    <h2>这次哪里不对？</h2>
+    <p class="sub">${esc(learningRequestTitle(r))}</p>
+    ${learnField(["note","写一句原因","textarea",1000,true],draft.note)}
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button type="submit" class="btn primary">保存反馈</button>${learnBtn("result","返回结果",id)}</div>
+  </form>`,{type:"learning-feedback",id});
+}
+function restoreLearningPanel(panel){
+  if(panel.type==="learning-stop"&&S.session?.id===panel.id) return learningStopSheet();
+  if(panel.type==="learning-continue"&&S.session?.id===panel.id) return learningContinueSheet();
+  if(panel.type==="learning-timer-quiz"&&S.session?.id===panel.id) return learnTimerQuiz();
+  if(panel.type==="learning-editor") return learnEditor(panel.kind,panel.id,panel.mode);
+  if(panel.type==="learning-course-import") return learnCourseImportSheet();
+  if(panel.type==="learning-search") return learnSearchSheet(panel.id);
+  if(panel.type==="learning-notes") return learnNotesSheet(panel.id);
+  if(panel.type==="learning-term-edit") return learnTermEditor(panel.id);
+  if(panel.type==="learning-batch") return learnBatchSheet(panel.ids);
+  if(panel.type==="learning-settings") return learnSettingsSheet();
+  if(panel.type==="learning-project") return learnProjectSheet(panel.id);
+  if(panel.type==="learning-request") return learnRequestSheet(panel.id,panel.scope,panel.again);
+  if(panel.type==="learning-result") return learnResult(panel.id);
+  if(panel.type==="learning-feedback") return learnFeedbackSheet(panel.id);
+}
+
+function learnStart(chapterId,index,task=null,minutes=null,nudged=false){
+  if(!task){
+    const available=S.tasks.filter(t=>t.learning_chapter_id===chapterId&&t.status==="todo"&&t.plan_date&&t.plan_date<=today())
+      .sort((a,b)=>a.plan_date.localeCompare(b.plan_date)||(a.plan_start||"24:00").localeCompare(b.plan_start||"24:00"));
+    task=available[0]?.id??null;
+  }
+  const c=learnFind("chapters",chapterId);
+  if(!c) return toast("没读到这个章节。");
+  const chosen=learnLinks(c,load(userKey("learnMaterial."+c.id),null));
+  const material=index===null?(chosen.find(m=>m.active)||chosen[0]):chosen.find(m=>m.i===index);
+  if(!material) return toast("请先为这个章节添加可打开的材料。");
+  return startSession({learning_chapter_id:c.id,material_index:material.i,learning_energy:learnState().energy,
+    task_id:task,planned_min:Math.min(180,minutes||learnMinutes())},nudged);
+}
+async function launchLearningTask(t,nudged=false){
+  const user=S.user;
+  await readLearning();
+  if(S.user===user) return learnStart(t.learning_chapter_id,null,t.id,t.est_min,nudged);
+}
+function learningStopSheet(){
+  const s=S.session;
+  if(!learnIsActive(s)) return;
+  const draft=load(learnDraftKey("stop",s.id),{});
+  openSheet(`<form class="learn-track" data-learn-form="stop" data-id="${s.id}">
+    <h2>今天的学习任务就到此结束啦</h2>
+    ${s.learning_chapter_id?learnField(["position","这次停在哪？","text",3000],draft.position):""}
+    ${learnField(["followup","还有什么想继续学的？","textarea",3000],draft.followup)}
+    <label class="setting-switch"><input type="checkbox" name="complete" ${draft.complete?"checked":""}>${s.learning_chapter_id?"这一章已学完，之后开始复习":s.learning_interest_id?"这个术语看懂了":"项目已完成"}</label>
+    <p class="sub">${s.learning_chapter_id?"结束后会保留记录，并安排下次学习。两个输入框都可以留空。":"结束后会保留这次学习记录。想学的内容可以留空。"}</p>
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button class="btn primary" type="submit">保存并结束</button>${learnBtn("continue","看看还能否再学 20 分钟")}
+      ${actionButton("close-sheet","回到计时")}</div>
+  </form>`,{type:"learning-stop",id:s.id});
+}
+async function learningContinueSheet(){
+  const s=S.session;
+  if(!learnIsActive(s)) return;
+  openSheet(`<div class="learn-track"><h2>再学 20 分钟</h2>
+    <p class="sub" id="learn-continue-impact" role="status">正在查看后续日程…</p>
+    <div class="chips"><button type="button" class="btn primary" data-act="learn-extend" disabled>再学 20 分钟</button>
+    ${learnBtn("stop","回到结束学习")}</div></div>`,{type:"learning-continue",id:s.id});
+  const area=$("#learn-continue-impact");
+  try{
+    const events=await q(sb.from("events").select("*"),"没读到后续日程");
+    if(!area.isConnected||S.session?.id!==s.id) return;
+    const now=Date.now(), end=new Date(now+20*60000), sleep=sleepAt();
+    const impact=extensionConflicts({...s,started_at:new Date(now).toISOString(),planned_min:0},end,events);
+    const loss=Math.max(0,Math.ceil((+end-+sleep)/60000));
+    area.innerHTML=`<p>${loss?`会比计划晚睡 ${loss} 分钟（计划睡觉时间 ${clockLabel(wallMinutes(sleep))}，预计学到 ${clockLabel(wallMinutes(end))}）。`:"这 20 分钟内仍能按时睡觉。"}</p>
+      <p>${impact.length?"可能占用 · "+impact.map(esc).join("、"):"这 20 分钟内没有冲突的日程。"}</p>`;
+    $('[data-act="learn-extend"]').disabled=false;
+  }catch(e){if(area.isConnected) area.textContent="暂时读不到日程。可以返回后重试。";}
+}
+async function learnTimerQuiz(){
+  const s=S.session;
+  if(!s?.learning_chapter_id) return;
+  await readLearning();
+  if(S.session?.id!==s.id) return;
+  if(!learnData()) return toast("没读到章节测验，请重试。");
+  const rows=learnData().requests.filter(r=>r.kind==="quiz"&&r.input.scope==="chapter"&&r.target_id===s.learning_chapter_id);
+  openSheet(`<div class="learn-track"><h2>章节 Quiz</h2>
+    ${rows.length?rows.map(r=>learnBtn("result",r.state==="queued"?"查看排队状态":r.state==="failed"?"查看需补的资料":"打开测验",r.id)).join(""):
+      '<p class="sub">这章还没有测验。</p>'}
+    <div class="chips">${learnBtn("request-again","生成一份章节 Quiz",s.learning_chapter_id,"chapter")}
+      ${actionButton("close-sheet","回到计时")}</div></div>`,{type:"learning-timer-quiz",id:s.id});
+}
+async function learnSubmit(form){
+  if(S.busy) return;
+  const type=form.dataset.learnForm, id=form.dataset.id;
+  if(type==="edit") return saveLearnEditor(form);
+  const v=learnValues(form);
+  if(type==="course-import"||type==="search"){
+    try{
+      if(type==="course-import") save(learnDraftKey("course-preview"),learnCourseRows(JSON.parse(v.source.trim())));
+      else save(learnDraftKey("search-results",id),learnSearchCandidates(v.candidates,v.lane||"principles"));
+      return type==="course-import"?learnCourseImportSheet():learnSearchSheet(id);
+    }catch(e){form.querySelector("[data-learn-error]").textContent=e instanceof SyntaxError?"JSON 格式有误。":e.message;return;}
+  }
+  let resultPanel=null;
+  await learnWrite(form,async()=>{
+    if(type==="interest"){
+      if(!v.title.trim()) throw new Error("先写一个名词。");
+      const data={...v,title:v.title.trim()};
+      const key=learnDraftKey("interest-op");
+      await learnUpsert("learning_interests",learnOperationId(key,data),data);
+      save(userKey("learnInterest"),null);save(key,null);
+      learnSave({interest:"pending",q:"",area:""});
+      toast("已存进兴趣库");
+    }else if(type==="batch"){
+      if(v.state==="classified"&&!v.area) throw new Error("请选择一个方向。");
+      const ids=S.panel.ids;
+      await learnRpc("classify",{p_ids:ids,p_state:v.state,p_area:v.state==="classified"?v.area:null},"归类失败");
+      save(userKey("learnSelected"),load(userKey("learnSelected"),[]).filter(id=>!ids.includes(id)));
+      save(learnDraftKey("batch"),null);
+      toast("已处理 "+ids.length+" 个名词");
+    }else if(type==="term-edit"){
+      const sources=[0,1,2].filter(i=>v["label-"+i]||v["url-"+i]).map(i=>{
+        const url=learnRemote(v["url-"+i]);
+        if(!url||!v["label-"+i].trim()) throw new Error("每个来源都需要名称和链接。");
+        return {label:v["label-"+i].trim(),url:url.href,type:learnHost(url,"youtube.com")||learnHost(url,"youtu.be")||learnHost(url,"bilibili.com")?"video":"document"};
+      });
+      if(sources.length===1||new Set(sources.map(m=>m.url)).size!==sources.length) throw new Error("请添加 2–3 个不同来源，或先留空。");
+      await q(sb.from("learning_interests").update({explanation:v.explanation,map_area:v.map_area,sources}).eq("id",id).select("id").single());
+      save(learnDraftKey(type,id),null);
+      toast("术语卡片已保存");
+    }else if(type==="notes"){
+      if(v.note_url&&!learnNoteUrl(v.note_url)) throw new Error("请粘贴网页、Obsidian、Notion 或 Goodnotes 的笔记链接。");
+      await q(sb.from("learning_chapters").update({note_url:v.note_url}).eq("id",id).select("id").single());
+      save(learnDraftKey(type,id),null);
+      toast("笔记链接已保存");
+    }else if(type==="settings"){
+      const split=value=>value.split(/[,，\s]+/).filter(Boolean);
+      const days=split(v.days).map(Number), hosts=[...new Set(split(v.hosts.toLowerCase()))];
+      if(!days.length||days.length>8||days.some(d=>!Number.isInteger(d)||d<1||d>90)) throw new Error("请填 1–8 个复习间隔，每个为 1–90 天的整数。");
+      if(!hosts.length||hosts.length>40||hosts.some(h=>!/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(h))) throw new Error("每个来源请填写网站域名，例如 github.com。");
+      const weekly=Object.fromEntries(Object.entries(v).filter(([key])=>key.startsWith("weekly-")).map(([key,value])=>[key.slice(7),Number(value)]));
+      const sites=Object.fromEntries(Object.entries(v).filter(([key])=>key.startsWith("site-")).map(([key,value])=>[key.slice(5),value]));
+      const extra=v["extra-site"].trim().toLowerCase();
+      if(extra&&!/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(extra)) throw new Error("网站请填写域名，例如 youtube.com。");
+      if(extra) sites[extra]=v["extra-site-mode"];
+      const laneGoals=Object.fromEntries(LEARN_LANES.map(([lane])=>[lane,Number(v["lane-"+lane])]));
+      const notes=Object.fromEntries(Object.entries(v).filter(([key])=>key.startsWith("notes-")).map(([key,value])=>[key.slice(6),value]));
+      const settings=await learnRpc("settings",{p_minutes:Number(v.minutes),p_pass:Number(v.pass),p_days:days,p_hosts:hosts,p_weekly:weekly,
+        p_school_days:Number(v.school_days),p_sites:sites,p_lane_goals:laneGoals,p_notes:notes},"学习设置没保存上");
+      Object.assign(S.settings,settings);
+      save(learnDraftKey("settings"),null);
+      toast("学习设置已保存");
+    }else if(type==="project-work"){
+      const p=learnFind("projects",id);
+      await q(sb.from("learning_projects").update({own_plan:v.own_plan,comparison:v.comparison,
+        completed_at:v.completed?(p.completed_at||new Date().toISOString()):null}).eq("id",id).select("id").single());
+      save(learnDraftKey(type,id),null);
+      toast("项目进展已保存");
+    }else if(type==="request"){
+      const scope=form.dataset.scope;
+      const kind=["plan","classify"].includes(scope)?scope:"quiz";
+      const input=kind==="plan"?v:kind==="classify"?{}:{scope,...(v.unit?{unit:v.unit}:{})};
+      if(kind==="plan"&&(!v.level.trim()||!v.goal.trim())) throw new Error("请填写当前水平和学习目标。");
+      const key=learnDraftKey("request",id+"."+scope);
+      const requestId=learnOperationId(key+".op",input);
+      await learnRpc("request",{p_id:requestId,p_kind:kind,p_target:id,p_input:input},"没能加入学习队列");
+      save(key,null);save(key+".op",null);
+      if(!S.session&&kind!=="classify") learnSave({tab:"assessments",requestState:"",q:"",area:""});
+      resultPanel=requestId;
+      toast("请求已排队");
+    }else if(type==="quiz"){
+      const questions=learnFind("requests",id).result.questions;
+      const answers=questions.map((_,i)=>Number(v["answer-"+i]));
+      if(!answers.every(Number.isInteger)) throw new Error("每一道题都要选一个答案。");
+      const key=learnDraftKey("quiz-op",id);
+      await learnRpc("attempt",{p_id:learnOperationId(key,answers),p_quiz:id,p_answers:answers},"测验没能提交");
+      save(key,null);save(learnDraftKey("quiz",id),null);
+      resultPanel=id;
+    }else if(type==="feedback"){
+      if(!v.note.trim()) throw new Error("请写一句原因。");
+      const key=learnDraftKey("feedback",id);
+      const data={target_type:"suggestion",target_id:id,note:v.note.trim()};
+      await learnUpsert("feedback",learnOperationId(key+".op",data),data);
+      save(key,null);save(key+".op",null);
+      toast("已记下反馈");
+      resultPanel=id;
+    }else if(type==="stop"){
+      const result=await learnRpc("stop",{p_id:id,p_followup:v.followup,p_complete:v.complete,p_position:v.position||""},"结束学习未保存");
+      if(result.task?.id&&result.task.status!=="dropped") upsertLocal(result.task);
+      if(result.next_task?.id&&result.next_task.status!=="dropped") upsertLocal(result.next_task);
+      recordProgress(result.session);
+      S.session=null;
+      S.view="learning";save(userKey("view"),"learning");
+      learnSave({tab:"history",q:"",area:""});
+      save(learnDraftKey("stop",id),null);
+      toast(result.next_task?(result.next_task.plan_start?"已结束，后续学习已排进日程":"已结束，后续学习任务待定时"):"学习记录已保存");
+    }
+  },{close:type!=="interest"});
+  if(resultPanel&&learnFind("requests",resultPanel)) learnResult(resultPanel);
+}
+function learnDraftInput(field){
+  const form=field.closest("[data-learn-form]");
+  if(!form||!field.getAttribute("name")) return;
+  const type=form.dataset.learnForm, id=form.dataset.id||"";
+  if(type==="edit") return save(learnDraftKey(form.dataset.kind,id),learnEditDraft(form));
+  if(type==="interest") return save(userKey("learnInterest"),learnValues(form));
+  if(type==="request") return save(learnDraftKey(type,id+"."+form.dataset.scope),learnValues(form));
+  if(type==="course-import"&&field.getAttribute("name")==="source"){
+    save(learnDraftKey("course-preview"),null);
+    const preview=$("#learn-course-preview");if(preview) preview.hidden=true;
+  }
+  if(type==="search"&&["candidates","lane"].includes(field.getAttribute("name"))){
+    save(learnDraftKey("search-results",id),null);
+    form.querySelectorAll('[data-act="learn-search-import"]').forEach(btn=>btn.disabled=true);
+  }
+  save(learnDraftKey(type,id),learnValues(form));
+}
+function learnFilterInput(field){
+  const key=field.dataset.learnFilter;
+  if(!key) return;
+  const patch={[key]:field.getAttribute("type")==="checkbox"?field.checked:field.value};
+  if(key==="area"){patch.track="";patch.parallelArea="";}
+  learnSave(patch);
+  render();
+}
+function learnToggleInterest(field){
+  const rows=new Set(load(userKey("learnSelected"),[])), id=field.dataset.learnInterest;
+  if(field.checked) rows.add(id);else rows.delete(id);
+  save(userKey("learnSelected"),[...rows]);render();
+}
+async function learnToggleChapter(field){
+  const c=learnFind("chapters",field.dataset.learnChapter);
+  if(!c||S.busy){if(c) field.checked=!!c.completed_at;return;}
+  const completed=field.checked?new Date().toISOString():null;
+  await learnWrite(null,async()=>{
+    try{
+      await q(sb.from("learning_chapters").update({completed_at:completed}).eq("id",c.id).select("id").single());
+    }catch(e){field.checked=!!c.completed_at;throw e;}
+  },{close:false});
+}
+async function learnPlanAction(action,id){
+  await learnWrite(null,async()=>{
+    const args={p_id:id,p_action:action};
+    if(action==="apply") args.p_preview=load(learnPreviewKey(id),null);
+    const data=await learnRpc("plan",args,action==="undo"?"撤销失败":"日程处理失败");
+    if(action==="preview") save(learnPreviewKey(id),data);
+    else{
+      if(action==="apply") data.forEach(t=>upsertLocal(t.row));
+      else{
+        const ids=new Set(data.map(t=>t.id)); S.tasks=S.tasks.filter(t=>!ids.has(t.id));
+      }
+      save(learnPreviewKey(id),null);
+      toast(action==="apply"?"计划已排好":"已撤销计划");
+    }
+  },{close:false});
+  if(S.panel?.type==="learning-result"&&S.panel.id===id) learnResult(id);
+}
+async function learnAction(a,el){
+  const id=el.dataset.id||"", v=el.dataset.v||"";
+  if(a==="tab"){
+    const old=learnState().tab;
+    save(userKey("learn-scroll."+old),scrollY);
+    learnSave({tab:v});render();
+    scrollTo(0,load(userKey("learn-scroll."+v),0));
+    return;
+  }
+  if(a==="route"){learnSave({track:id,q:""});return render();}
+  if(a==="parallel"){learnSave({parallelArea:id,track:"",q:"",area:""});return render();}
+  if(a==="lane"){learnSave({lane:v,track:""});return render();}
+  if(a==="term-state"){learnSave({termStatus:v});return render();}
+  if(a==="school"){
+    const course=learnFind("tracks",id)?.school_course;
+    if(!course) return;
+    const matching=learnCourseTasks(course);
+    const actual=matching.length?schoolCourse(matching[0]):S.outlines.find(o=>learnCourseKey(o.course)===learnCourseKey(course))?.course;
+    save(userKey("schoolFilter"),{...schoolFilter(),course:actual?schoolKey(actual):"",state:"all",q:"",hideSubmitted:false});
+    return changeView("school");
+  }
+  if(a==="course-import") return learnCourseImportSheet();
+  if(a==="course-apply"||a==="course-undo") return learnCourseCommit(a.slice(7),id);
+  if(a==="school-route") return learnEditor("track",id,"school");
+  if(a==="notes"){
+    learnNotesSheet(id);
+    const anchor=$("#sheet").querySelector("a");
+    if(anchor) anchor.click();
+    return;
+  }
+  if(a==="open-local") return learnOpenLocal(v);
+  if(a==="copy-path"){
+    try{await navigator.clipboard.writeText(v);toast("已复制本地路径");}
+    catch{toast("可选择并复制显示的本地路径");}
+    return;
+  }
+  if(a==="supplement"){
+    const chapter=learnFind("chapters",id);
+    const track=learnFind("tracks",chapter?.track_id);
+    if(!chapter||track?.route_type!=="school") return;
+    const existing=learnData().requests.find(r=>r.kind==="deep_search"&&r.target_id===id&&r.state!=="failed");
+    if(existing) return learnResult(existing.id);
+    if(!beginWrite()) return;
+    try{
+      const input={mode:"supplement",lane:"principles",
+        query:("为 "+track.school_course+" 的「"+chapter.title+"」找 2–3 份补充材料。课件主题："+learnLinks(chapter).map(m=>m.label).join("、")).slice(0,3000)};
+      const request=await learnRpc("request",{p_id:learnOperationId(learnDraftKey("supplement",id),input),p_kind:"deep_search",p_target:id,p_input:input},"补充材料请求未保存");
+      await readLearning(true); learnResult(request);
+    }catch(e){}finally{S.busy=false;}
+    return;
+  }
+  if(a==="supplement-add"){
+    const req=learnFind("requests",id), chapter=learnFind("chapters",req?.target_id);
+    const candidate=req?.result?.candidates?.[Number(v)];
+    const url=learnRemote(candidate?.source_url);
+    if(!chapter||!url||req.input.mode!=="supplement") return;
+    if(chapter.materials.some(m=>m.url===url.href)) return toast("章节已添加这份材料");
+    if(chapter.materials.length>=40) return toast("此章材料已满");
+    return learnWrite(null,async()=>{
+      const type=LEARN_MATERIALS.some(([key])=>key===candidate.type)?candidate.type:"document";
+      await q(sb.from("learning_chapters").update({materials:[...chapter.materials,{url:url.href,label:candidate.title,type}]})
+        .eq("id",chapter.id).select("id").single());
+      toast("补充材料已加入章节");
+    },{close:false});
+  }
+  if(a==="search") return learnSearchSheet(id);
+  if(a==="search-request"){
+    const form=$("#sheet").querySelector("form"), draft=learnValues(form);
+    return learnWrite(form,async()=>{
+      const input={query:draft.query.trim(),lane:draft.lane||"principles"};
+      if(!input.query) throw new Error("先写想学什么。");
+      const key=learnDraftKey("search-request",id);
+      await learnRpc("request",{p_id:learnOperationId(key,input),p_kind:"deep_search",p_target:id,p_input:input},"搜索请求未保存");
+      await readLearning(true);learnSearchSheet(id);toast("搜索请求已保存");
+    },{close:false,refresh:false});
+  }
+  if(a==="search-import") return learnSearchImport(id,load(learnDraftKey("search-results",id),[])[Number(v)]);
+  if(a==="search-result-import"){
+    const req=learnFind("requests",id);
+    const raw=req?.result?.candidates?.[Number(v)];
+    if(raw){
+      try{return learnSearchImport(req.target_id,learnSearchCandidates(JSON.stringify([raw]),req.input.lane)[0]);}
+      catch(e){toast(e.message);}
+    }
+    return;
+  }
+  if(a==="term-edit") return learnTermEditor(id);
+  if(a==="term-understood"||a==="term-dismiss"){
+    const item=learnFind("interests",id);
+    if(!item) return;
+    if(a==="term-dismiss"&&item.state!=="dismissed"&&!confirm("把这个术语标为不学了？")) return;
+    return learnWrite(null,async()=>{
+      const patch=a==="term-understood"?{understood_at:item.understood_at?null:new Date().toISOString()}:
+        {state:item.state==="dismissed"?"pending":"dismissed",area_id:null,understood_at:null};
+      await q(sb.from("learning_interests").update(patch).eq("id",id).select("id").single());
+    },{close:false});
+  }
+  if(a==="language"){
+    const c=learnFind("chapters",id);
+    const links=c?learnLinks(c):[];
+    const active=links.find(m=>m.i===load(userKey("learnMaterial."+id),null))||links[0];
+    const chosen=links.find(m=>m.language===v&&m.type===active?.type)||links.find(m=>m.language===v);
+    if(chosen){save(userKey("learnMaterial."+id),chosen.i);render();}
+    return;
+  }
+  if(a==="energy"){learnSave({energy:v});S.learningRecommendation=null;return render();}
+  if(a==="interest-state"){learnSave({interest:v});return render();}
+  if(a==="material"){save(userKey("learnMaterial."+id),Number(v));return render();}
+  if(a==="recommend") return showLearningRecommendation();
+  if(a==="start-extra"){
+    const pick=S.learningRecommendation;
+    return startSession({[v==="terms"?"interest":"project"]:id,material_index:pick?.index??-1,
+      planned_min:pick?.minutes||learnMinutes(),learning_energy:learnState().energy});
+  }
+  if(a==="start"){
+    const pick=S.learningRecommendation;
+    const fromPick=!!el.closest("#learn-pick");
+    return learnStart(id,Number(v),fromPick?pick?.task:null,fromPick?pick?.minutes:null);
+  }
+  if(a==="stop") return learningStopSheet();
+  if(a==="continue") return learningContinueSheet();
+  if(a==="extend"){
+    const s=S.session;
+    if(!learnIsActive(s)||!beginWrite()) return;
+    const minutes=Math.max(1,Math.min(600,Math.ceil((Date.now()-Date.parse(s.started_at))/60000)+20));
+    try{
+      S.session=await q(sb.from("sessions").update({planned_min:minutes}).eq("id",s.id).is("ended_at",null).select().single());
+      closeSheet();startTick();
+    }catch(e){}finally{S.busy=false;}
+    return;
+  }
+  if(a==="timer-quiz") return learnTimerQuiz();
+  if(a==="task") return editSheet(S.tasks.find(t=>t.id===id));
+  if(a==="edit") return learnEditor(id,v);
+  if(a==="project") return learnProjectSheet(id);
+  if(a==="settings"){
+    await readLearning();return learnSettingsSheet();
+  }
+  if(a==="reload") return readLearning(true);
+  if(a==="request"||a==="request-again") return learnRequestSheet(id,v,a==="request-again");
+  if(a==="result") return learnResult(id);
+  if(a==="reload-result"){
+    await readLearning(true);
+    if(learnFind("requests",id)) learnResult(id);
+    else if(!S.learning?.error){closeSheet();toast("这个请求已取消。");}
+    return;
+  }
+  if(a==="cancel"){
+    if(!confirm("取消这个学习请求？")) return;
+    return learnWrite(null,()=>learnRpc("cancel",{p_id:id},"没能取消请求"));
+  }
+  if(a==="feedback") return learnFeedbackSheet(id);
+  if(a==="preview"||a==="apply"||a==="undo"){
+    if(a==="undo"&&!confirm("撤销这份计划生成的全部任务和日程？")) return;
+    return learnPlanAction(a,id);
+  }
+  if(a==="accept-area"){
+    const r=learnFind("requests",id);
+    if(r) return learnWrite(null,()=>learnRpc("accept_area",{p_id:r.id},"没能应用归类"));
+    return;
+  }
+  if(a==="add-material"||a==="remove-material"){
+    const form=el.closest("[data-learn-form]");
+    const draft=learnEditDraft(form);
+    if(a==="add-material") draft.materials.push({type:"video",label:"",url:""});
+    else{
+      const index=Number(id);
+      if(draft.materials[index]?.url&&!confirm("从这份章节草稿移除该材料？")) return;
+      draft.materials.splice(index,1);
+    }
+    const rowId=form.dataset.id;
+    save(learnDraftKey("chapter",rowId),draft);return learnEditor("chapter",rowId);
+  }
+  if(a==="select-visible"||a==="batch"){
+    const list=visibleInterests(learnData(),learnState());
+    const selected=new Set(load(userKey("learnSelected"),[]));
+    if(a==="select-visible"){
+      const all=list.every(i=>selected.has(i.id));
+      for(const i of list) if(all) selected.delete(i.id);else selected.add(i.id);
+      save(userKey("learnSelected"),[...selected]);
+      return render();
+    }
+    const ids=list.filter(i=>selected.has(i.id)).map(i=>i.id);
+    if(!ids.length) return toast("请先勾选要处理的名词。");
+    if(ids.length>100) return toast("每次最多处理 100 条，请缩小筛选范围。");
+    return learnBatchSheet(ids);
+  }
+}
+
 /* ---------- actions ---------- */
 async function startSession(data,nudged=false){
   if(S.session||!beginWrite()) return;
@@ -2985,7 +4526,10 @@ async function startSession(data,nudged=false){
   try{
     await beforeStart();
     if(S.user!==user) return;
-    const result=await q(sb.rpc("start_web_session",{p_task:data.task_id??null,p_activity:data.activity_id??null,p_min:data.planned_min}),"没开始成");
+    const result=(data.learning_chapter_id||data.interest||data.project)?await learnRpc("start",{
+      p_chapter:data.learning_chapter_id??null,p_interest:data.interest??null,p_project:data.project??null,p_material:data.material_index,p_energy:data.learning_energy,
+      p_minutes:data.planned_min,p_task:data.task_id??null},"没开始成"):
+      await q(sb.rpc("start_web_session",{p_task:data.task_id??null,p_activity:data.activity_id??null,p_min:data.planned_min}),"没开始成");
     S.session=result.session;
     if(result.task){
       if(S.tasks.some(t=>t.id===result.task.id)) patchLocal(result.task.id,result.task);
@@ -2994,7 +4538,7 @@ async function startSession(data,nudged=false){
     if(nudged&&result.session.task_id===data.task_id){
       try{await resolveNudge("start",data.task_id);}catch(e){}
     }
-    closeSheet(); render();
+    S.learningRecommendation=null;closeSheet(); render();
   }catch(e){} finally{ S.busy=false; }
 }
 async function logout(){
@@ -3020,7 +4564,8 @@ document.addEventListener("click",async ev=>{
     const task=S.tasks.find(t=>t.id===S.settings.nudge_task_id);
     if(!task) return;
     const action=el.dataset.v;
-    if(action==="start") return startSession({task_id:task.id,planned_min:Math.min(600,task.est_min||25)},true);
+    if(action==="start") return task.learning_chapter_id?launchLearningTask(task,true):
+      startSession({task_id:task.id,planned_min:Math.min(600,task.est_min||25)},true);
     if(!beginWrite()) return;
     try{await resolveNudge(action,task.id);setPick(0);render();}
     catch(e){}finally{S.busy=false;}
@@ -3031,6 +4576,8 @@ document.addEventListener("click",async ev=>{
   if(a==="next"){ setPick(S.pick+1); render(true); $(".hero-next")?.focus({preventScroll:true}); return; }
   if(a==="task-import") return taskImportSheet();
   if(a==="school") return changeView("school");
+  if(a==="learning") return changeView("learning");
+  if(a.startsWith("learn-")) return learnAction(a.slice(6),el);
   if(a.startsWith("school-")) return schoolAction(a,el);
   if(a.startsWith("inbox-")) return inboxAction(a,el.dataset.v);
   if(a.startsWith("wish-")) return wishAction(a,el.dataset.v);
@@ -3074,7 +4621,7 @@ document.addEventListener("click",async ev=>{
   if(a==="replan") return replanSheet();
   if(a==="new") return editSheet(null);
   if(a==="edit") return editSheet(S.tasks.find(t=>t.id===id));
-  if(a==="start"){ const t=S.tasks.find(x=>x.id===id); return startSession({task_id:id,planned_min:Math.min(600,t.est_min||25)}); }
+  if(a==="start"){ const t=S.tasks.find(x=>x.id===id); if(t?.learning_chapter_id) return launchLearningTask(t); return startSession({task_id:id,planned_min:Math.min(600,t.est_min||25)}); }
   if(a==="act-open") return actSheet(S.acts.find(x=>x.id===id));
   if(a==="act-start"){ const ac=S.acts.find(x=>x.id===id); return startSession({activity_id:id,planned_min:Math.max(1,Math.min(600,ac.minutes||10))}); }
   if(a==="adj"){
@@ -3084,7 +4631,7 @@ document.addEventListener("click",async ev=>{
     catch(e){}finally{ S.busy=false; }
     return;
   }
-  if(a==="stop") return stopSheet();
+  if(a==="stop") return learnIsActive(S.session)?learningStopSheet():stopSheet();
   if(a==="fstatus"||a==="farea"||a==="fsort"){ S.all[{fstatus:"status",farea:"area",fsort:"sort"}[a]]=el.dataset.v; save("allFilter",S.all); return render(); }
   if(a==="del"){ const t=S.tasks.find(x=>x.id===id); const prev=t.status;
     if(!beginWrite()) return;
@@ -3100,6 +4647,7 @@ document.addEventListener("click",async ev=>{
     }catch(e){}finally{ S.busy=false; } return; }
 });
 document.addEventListener("submit",async ev=>{
+  if(ev.target.dataset.learnForm){ev.preventDefault();return learnSubmit(ev.target);}
   if(ev.target.id==="rule-notes-form"){ev.preventDefault();return saveRuleNotes(ev.target);}
   if(ev.target.id==="cap"){ ev.preventDefault(); const inp=$("#capin"), v=inp.value.trim(); if(!v||!beginWrite()) return;
     const btn=ev.target.querySelector('[type="submit"]'); inp.disabled=true; btn.disabled=true;
@@ -3123,6 +4671,15 @@ function updateSearch(field,name,defaults){
   const replacement=$("#"+id);replacement.focus();replacement.setSelectionRange(pos,pos);
 }
 document.addEventListener("input",ev=>{
+  const field=ev.target;
+  if(field.id==="learn-q"){
+    learnSave({q:field.value});const pos=field.selectionStart;
+    render();const search=$("#learn-q");search?.focus({preventScroll:true});
+    if(pos!=null) search?.setSelectionRange(pos,pos);
+    return;
+  }
+  if(field.id==="learn-limit"){learnSave({limit:field.value});S.learningRecommendation=null;const pick=$("#learn-pick");if(pick) pick.hidden=true;return;}
+  learnDraftInput(field);
   if(ev.target.id==="capin") save("capDraft",ev.target.value);
   if(ev.target.id==="rule-notes") save(settingNotesKey(),ev.target.value);
   if(ev.target.id==="activityq") return updateSearch(ev.target,"activityFilter",ACTIVITY_FILTER);
@@ -3135,8 +4692,29 @@ document.addEventListener("input",ev=>{
   if(ev.target.getAttribute("data-school-forecast")!==null) return updateSchoolForecast(ev.target);
   if(ev.target.id==="allq"){ S.all.q=ev.target.value; save("allFilter",S.all); const pos=ev.target.selectionStart; render(); const n=$("#allq"); n.focus(); n.setSelectionRange(pos,pos); }
 });
-document.addEventListener("change",ev=>{
+document.addEventListener("change",async ev=>{
   const field=ev.target;
+  if(field.id==="learn-course-file"){
+    const file=field.files?.[0];
+    if(!file) return;
+    try{
+      if(file.size>3000000) throw new Error("清单超过 3 MB，请按课程分批。");
+      const source=await file.text();
+      if(!field.isConnected) return;
+      save(learnDraftKey("course-import"),{source});
+      save(learnDraftKey("course-preview"),learnCourseRows(JSON.parse(source.trim())));
+      learnCourseImportSheet();
+    }catch(e){
+      save(learnDraftKey("course-preview"),null);
+      const preview=$("#learn-course-preview");if(preview) preview.hidden=true;
+      if(field.isConnected) field.closest("form").querySelector("[data-learn-error]").textContent=e instanceof SyntaxError?"JSON 格式有误。":e.message;
+    }
+    return;
+  }
+  if(field.dataset.learnFilter) return learnFilterInput(field);
+  if(field.dataset.learnInterest) return learnToggleInterest(field);
+  if(field.dataset.learnChapter) return learnToggleChapter(field);
+  learnDraftInput(field);
   if(field.getAttribute("data-school-submit")!==null) return toggleSchoolSubmission(field);
   if(field.id==="school-course-filter"||field.id==="school-sort"){
     save(userKey("schoolFilter"),{...schoolFilter(),[field.id==="school-sort"?"sort":"course"]:field.value});
@@ -3158,7 +4736,11 @@ document.addEventListener("visibilitychange",()=>{
   if(S.loaded&&!S.busy&&$("#interlude").hidden) maybeOpening();
   refresh();
 });
-setInterval(()=>{ if(document.visibilityState==="visible"&&!S.session&&$("#sheet").hidden) refresh(); },60000);
+setInterval(()=>{
+  if(document.visibilityState!=="visible"||S.busy) return;
+  if(S.panel?.type==="learning-result"&&learnFind("requests",S.panel.id)?.state==="queued") void readLearning(true);
+  if(!S.session&&$("#sheet").hidden) void refresh();
+},60000);
 
 /* ---------- boot ---------- */
 // Never await Supabase calls inside onAuthStateChange: supabase-js holds a lock there and the calls deadlock.
@@ -3170,6 +4752,7 @@ async function boot(){
   if(S.user!==user) return;
   render();
   if(!S.loaded) return;
+  if(learnIsActive(S.session)) void readLearning().then(()=>{if(S.user===user&&learnIsActive(S.session)) render();});
   maybeOpening();
   S.restoring=true;
   scrollTo(0,load(userKey("scroll."+S.view),0));
@@ -3178,6 +4761,11 @@ async function boot(){
   if(card){ const a=S.acts.find(x=>x.id===card); if(a) actSheet(a); else { const t=S.tasks.find(x=>x.id===card); if(t) editSheet(t); } history.replaceState(null,"",location.pathname); return; }
   const panel=load(userKey("panel"),null);
   if(panel?.type==="stop"&&S.session?.id===panel.id) stopSheet();
+  if(panel?.type?.startsWith("learning-")){
+    if(["learning-stop","learning-continue"].includes(panel.type)) restoreLearningPanel(panel);
+    else if(learnData()) restoreLearningPanel(panel);
+    else{S.learningPanelRestore=panel;void readLearning();}
+  }
   if(panel?.type==="task"&&!S.session){
     const task=panel.id?S.tasks.find(t=>t.id===panel.id):null;
     if(task||!panel.id) editSheet(task,panel.context);
@@ -3213,7 +4801,7 @@ sb.auth.onAuthStateChange((_e,session)=>{
   closeInterlude();
   if(!$("#sheet").hidden) closeSheet();
   const toastBox=$("#toast"); toastBox.hidden=true; toastBox.innerHTML=""; clearTimeout(tt);
-  Object.assign(S,{user:u,loaded:false,loadError:false,tasks:[],acts:[],rules:[],rulesError:false,outlines:[],outlineError:false,session:null,settings:null,rec:{},projectTime:null,activityLikes:null,progress:null,openingChecked:false,pick:0});
+  Object.assign(S,{user:u,loaded:false,loadError:false,tasks:[],acts:[],rules:[],rulesError:false,outlines:[],outlineError:false,session:null,settings:null,rec:{},projectTime:null,activityLikes:null,progress:null,openingChecked:false,pick:0,learning:null,learningPanelRestore:null,learningRecommendation:null});
   if(u){ S.pick=load(userKey("pick"),0); S.view=load(userKey("view"),"home"); S.cal.day=load(userKey("calendarDay"),null); }
   if(u) setTimeout(boot,0); else render();
 });
