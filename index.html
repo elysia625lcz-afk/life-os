@@ -300,6 +300,30 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
 .learn-question input{flex:none}
 .learn-item .learn-toolbar{justify-content:space-between}
 @media(max-width:480px){.learn-directions{grid-template-columns:1fr}.learn-filters .learn-field:first-child{grid-column:1/-1}}
+
+/* Deep search */
+.deep-card { min-width: 0; overflow-wrap: anywhere; }
+.deep-card h2 { margin-block: 0 10px; }
+.deep-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 12px; }
+.deep-fields > * { min-width: 0; }
+.deep-history-row { width: 100%; gap: 8px; text-align: start; }
+.deep-history-row[aria-pressed="true"] { box-shadow: inset 3px 0 var(--accent); }
+.deep-status { flex: none; white-space: nowrap; font-size: .8rem; }
+.deep-section { border-top: 1px solid var(--line); padding: 10px 0; margin-top: 5px; min-width: 0; }
+.deep-section summary { cursor: pointer; font-weight: 650; }
+.deep-section[open] > summary { margin-bottom: 8px; }
+.deep-handoff strong, .deep-handoff span { display: block; }
+.deep-table { max-width: 100%; overflow: auto; }
+.deep-table table { border-collapse: collapse; width: 100%; text-align: start; }
+.deep-table th, .deep-table td { border-bottom: 1px solid var(--line); padding: 8px; vertical-align: top; }
+.deep-table td { min-width: 8rem; max-width: 21rem; }
+.deep-table td:first-child { min-width: 10rem; }
+.deep-card pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 440px) {
+  .deep-history-row { align-items: flex-start; flex-direction: column; }
+  .deep-card [data-deep-form="request"] .deep-fields { grid-template-columns: 1fr; }
+}
+
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -395,7 +419,7 @@ function dailyNote(group,offset=0){
 const PAGE_NOTES={
   home:["opening",0,0],all:["start",1,1],cal:["opening",2,2],inbox:["start",3,4],
   projects:["streak",4,3],routines:["streak",5,1],wishes:["tired",6,5],rules:["opening",7,6],
-  activities:["tired",8,3],learning:["start",5,6],school:["start",10,1],timer:["start",9,4],settings:["opening",10,2]
+  activities:["tired",8,3],learning:["start",5,6],deepSearch:["start",6,4],school:["start",10,1],timer:["start",9,4],settings:["opening",10,2]
 };
 function pageEdge(view){
   return `<div data-edge="${view}" class="page-edge">${mark((PAGE_NOTES[view][2]+3)%MARKS.length,"")}</div>`;
@@ -724,6 +748,7 @@ async function refresh(){
       await loadRecord(calendarDay(),true);
     }else{
       if(S.view==="learning"||learnIsActive(S.session)) await readLearning(true);
+      if(S.view==="deepSearch"&&!S.session) return readDeep(true);
       if(S.view==="projects") S.projectTime=null;
       if(S.view==="activities") S.activityLikes=null;
       render();
@@ -801,7 +826,7 @@ function render(swapped=false){
   if(!S.loaded){ app.innerHTML=S.loadError?`<div style="margin:auto 0;display:flex;flex-direction:column;gap:12px"><p class="note">没读到你的数据，可能是网络不稳。</p><button class="btn primary" data-act="retry">重试</button><button class="btn" data-act="logout">退出登录</button></div>`:`<p class="empty">正在读取…</p>`; return; }
   if(S.session){ app.innerHTML=timerView(); startTick(); return; }
   stopTick();
-  const views={all:allView,cal:calView,inbox:inboxView,projects:projectsView,routines:routineView,wishes:wishView,rules:rulesView,activities:activitiesView,school:schoolView,learning:learningView};
+  const views={all:allView,cal:calView,inbox:inboxView,projects:projectsView,routines:routineView,wishes:wishView,rules:rulesView,activities:activitiesView,school:schoolView,learning:learningView,deepSearch:deepSearchView};
   const desktop=!!desktopMedia?.matches, view=views[S.view];
   if(desktop) app.classList.add("is-desktop");
   if(desktop){
@@ -817,6 +842,7 @@ function render(swapped=false){
   }
   if(S.view==="school") bindSchoolView();
   if(S.view==="learning") void readLearning();
+  if(S.view==="deepSearch") void readDeep();
   app.querySelectorAll("[data-learn-details]").forEach(details=>{
     details.ontoggle=()=>rememberLearnDetails(details);
   });
@@ -2995,6 +3021,7 @@ function settingsSheet(){
     <div><p class="fl">几点睡觉</p><input class="f" type="time" id="st-sleep" value="${esc(draft.sleep??(st.sleep_time||"23:30").slice(0,5))}"></div></div>
     <button class="btn" id="st-save">保存作息</button>
     <button class="btn" data-act="learn-settings">学习设置</button>
+    <button class="btn" data-act="deep-settings">深度搜索设置</button>
     <button class="btn" data-act="show-rules">规则本和记事本</button>
     <button class="btn" data-act="show-activities">活动卡</button>
     <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">
@@ -3239,10 +3266,11 @@ function learnSearchSheet(id){
   const results=load(learnDraftKey("search-results",id),[]);
   const requests=learnData().requests.filter(r=>r.kind==="deep_search"&&r.target_id===id&&r.state!=="cancelled");
   openSheet(`<form class="learn-track" data-learn-form="search" data-id="${id}">
-    <h2>深度搜索找路线</h2><p class="sub">${esc(area.title)}</p>
+    <h2>学习页搜索与候选导入</h2><p class="sub">${esc(area.title)}</p>
     ${area.parallel?learnLabel("导入到",`<select class="f" name="lane">${learnOptions(LEARN_LANES,draft.lane||"principles")}</select>`):""}
     ${learnField(["query","想学什么、目前的水平","textarea",3000],draft.query)}
-    ${learnBtn("search-request","提交深度搜索请求",id)}
+    ${deepButton("enter","前往深度搜索页",id)}
+    ${learnBtn("search-request","提交学习页搜索请求",id)}
     ${requests.length?`<ul class="steps">${requests.map(r=>`<li>${esc(r.input.query)} · ${r.state==="queued"?"等待深度搜索":r.state==="ready"?"已有候选":"查看结果"} ${learnBtn("result","查看请求",r.id)}</li>`).join("")}</ul>`:""}
     ${learnField(["candidates","深度搜索候选 JSON","textarea",2000000],draft.candidates)}
     <p class="err" data-learn-error role="alert"></p>
@@ -3355,7 +3383,8 @@ async function readLearning(force=false){
 }
 function learningView(){
   const data=learnData(), state=learnState();
-  const header=detailNav("学习","home")+pageNote("learning");
+  const header=detailNav("学习","home")+pageNote("learning")+
+    '<div class="chips">'+deepButton("enter","深度搜索")+'</div>';
   if(!data) return header+(S.learning?.error?
     `<p class="empty">学习资料读取失败。请重试，或等学习功能上线后再打开。</p>${learnBtn("reload","重试")}`:
     '<p class="empty">正在读取学习资料…</p>');
@@ -3421,7 +3450,7 @@ function learningRoutes(data,state){
         ${shown.length?`<div class="chips">${shown.map(t=>learnBtn("route",esc(t.title),t.id)).join("")}</div>`:
           '<p class="sub">还没有学习路线。</p>'}
         <div class="chips">${a.parallel?learnBtn("parallel","打开三个学习界面",a.id):""}
-          ${learnBtn("search","深度搜索找路线",a.id)}${learnBtn("school-route","关联学校课程",a.id)}${learnBtn("edit","编辑方向","area",a.id)}</div>
+          ${deepButton("enter","深度搜索找路线",a.id)}${learnBtn("search","旧请求与候选导入",a.id)}${learnBtn("school-route","关联学校课程",a.id)}${learnBtn("edit","编辑方向","area",a.id)}</div>
         </section>`;
     }).join("")}</div>
     ${visible.length?"":`<p class="empty">${data.areas.length?"没有符合筛选条件的方向。":"还没有学习方向。可以先添加一个方向，或把感兴趣的名词记进兴趣库。"}</p>`}`;
@@ -3452,7 +3481,7 @@ function learningParallel(area,data,state){
     <h2>${esc(area.title)}</h2>${selectedButtons("learn-lane",LEARN_LANES,lane,area.id,"学习界面")}
     <p class="sub">${done} / ${total} 完成 · 本周 ${fmtMin(data.lane_week?.[lane]||0)} / ${fmtMin(target)}</p>
     <progress value="${done}" max="${total||1}" aria-label="${learnName(LEARN_LANES,lane)}进度"></progress>
-    <div class="chips">${learnBtn("search","深度搜索找路线",area.id)}</div>
+    <div class="chips">${deepButton("enter","深度搜索找路线",area.id)}${learnBtn("search","旧请求与候选导入",area.id)}</div>
     ${lane!=="terms"?`<label class="setting-switch"><input type="checkbox" data-learn-filter="hide" ${state.hide?"checked":""}>隐藏已完成</label>`:""}
   </section>
   ${lane==="terms"?learningInterests({...data,interests:terms},termFilter,true):""}
@@ -4577,6 +4606,7 @@ document.addEventListener("click",async ev=>{
   if(a==="task-import") return taskImportSheet();
   if(a==="school") return changeView("school");
   if(a==="learning") return changeView("learning");
+  if(a.startsWith("deep-")) return deepAction(a.slice(5),el);
   if(a.startsWith("learn-")) return learnAction(a.slice(6),el);
   if(a.startsWith("school-")) return schoolAction(a,el);
   if(a.startsWith("inbox-")) return inboxAction(a,el.dataset.v);
@@ -4647,6 +4677,7 @@ document.addEventListener("click",async ev=>{
     }catch(e){}finally{ S.busy=false; } return; }
 });
 document.addEventListener("submit",async ev=>{
+  if(ev.target.dataset.deepForm){ev.preventDefault();return deepSubmit(ev.target);}
   if(ev.target.dataset.learnForm){ev.preventDefault();return learnSubmit(ev.target);}
   if(ev.target.id==="rule-notes-form"){ev.preventDefault();return saveRuleNotes(ev.target);}
   if(ev.target.id==="cap"){ ev.preventDefault(); const inp=$("#capin"), v=inp.value.trim(); if(!v||!beginWrite()) return;
@@ -4672,6 +4703,7 @@ function updateSearch(field,name,defaults){
 }
 document.addEventListener("input",ev=>{
   const field=ev.target;
+  if(deepInput(field)) return;
   if(field.id==="learn-q"){
     learnSave({q:field.value});const pos=field.selectionStart;
     render();const search=$("#learn-q");search?.focus({preventScroll:true});
@@ -4694,6 +4726,7 @@ document.addEventListener("input",ev=>{
 });
 document.addEventListener("change",async ev=>{
   const field=ev.target;
+  if(deepInput(field)) return;
   if(field.id==="learn-course-file"){
     const file=field.files?.[0];
     if(!file) return;
@@ -4742,6 +4775,420 @@ setInterval(()=>{
   if(!S.session&&$("#sheet").hidden) void refresh();
 },60000);
 
+/* ---------- deep search ---------- */
+const DEEP_SOURCES=[
+  ["official","官方文档","A"],["github","GitHub","A"],["courses","课程网站","A"],["blogs","博客","A"],["youtube","YouTube","A"],
+  ["zhihu","知乎","B"],["xiaohongshu","小红书","B"],["douyin","抖音","B"],["bilibili","B 站","B"],["reddit","Reddit","C"]
+];
+const DEEP_FACTORS=[["fit","起点匹配"],["outline","大纲完整"],["clarity","独立推荐"],["recency","更新情况"]];
+const DEEP_LIMITS=[
+  ["per_source","每个来源查看条数",5,50,10],["forum_posts","按热度查论坛前几篇",10,50,20],
+  ["video_comments","每个视频查看评论数",5,30,10],["min_opened","至少打开核对页数",8,100,12],
+  ["min_candidates","至少比较候选数",5,50,8]
+];
+const DEEP_STATES=[["","全部状态"],["queued","等待搜索"],["updating","正在汇总"],["qualified","合格"],["failed","不合格"]];
+const DEEP_LANES=[["self","自学"],...LEARN_LANES];
+const DEEP_SUMMARY="id,title,options,created_at,a_done,b_received,c_received,revision,published_revision,qualified";
+const deepKey=(name,id="")=>userKey("deepSearch."+name+"."+id);
+const deepFilters=()=>({q:"",from:"",to:"",state:"",sort:"new",hide:false,...load(deepKey("history"),{})});
+const deepStatus=row=>row.published_revision!==row.revision?(row.a_done?"updating":"queued"):row.qualified?"qualified":"failed";
+const deepName=id=>learnName(DEEP_SOURCES,id)||id;
+const deepButton=(action,label,id="",value="")=>`<button class="btn small" type="button" data-act="deep-${action}" data-id="${esc(id)}" data-v="${esc(value)}">${label}</button>`;
+const deepLabel=value=>esc(value==null||value===""?"未核实":value);
+const deepList=items=>`<ul class="steps">${items.map(item=>`<li>${esc(item)}</li>`).join("")}</ul>`;
+function deepDetails(key,title,body,open=false){
+  return `<details class="deep-section" data-learn-details="deep.${esc(key)}" ${load(userKey("learn-open.deep."+key),open)?"open":""}>
+    <summary>${title}</summary>${body}</details>`;
+}
+function deepTable(headers,rows,label){
+  return `<div class="deep-table" role="region" aria-label="${label}" tabindex="0"><table>
+    <thead><tr>${headers.map(label=>`<th scope="col">${label}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(cells=>`<tr>${cells.map(cell=>`<td>${cell}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+async function readDeep(force=false){
+  const user=S.user;
+  if(!user) return;
+  const current=S.deep;
+  if(current?.pending){
+    if(!force) return current.pending;
+    await current.pending;
+    if(S.user===user) return readDeep(true);
+    return;
+  }
+  if(!force&&(current?.rows||current?.error)) return;
+  const request=(async()=>{
+    try{
+      const rows=await readWebPages(()=>sb.from("deep_searches").select(DEEP_SUMMARY).order("created_at",{ascending:false}).order("id"));
+      const selected=load(deepKey("selected"),"");
+      const summary=rows.find(row=>row.id===selected);
+      const detail=summary?await q(sb.from("deep_searches").select(DEEP_SUMMARY+",query,level,goal,report,feedback")
+        .eq("id",selected).single(),"报告读不到"):null;
+      if(S.user===user) S.deep={rows,detail};
+    }catch{
+      if(S.user===user) S.deep={...current,pending:null,error:true};
+    }
+    if(S.user===user&&S.view==="deepSearch"&&!S.session){
+      // Refresh only the result regions so the search form and its focus stay in place.
+      paintDeepHistory();
+      const next=S.deep?.detail, previous=current?.detail;
+      const changed=next?.id!==previous?.id||next?.revision!==previous?.revision||
+        next?.published_revision!==previous?.published_revision||next?.feedback!==previous?.feedback||current?.deferred;
+      const report=$("#deep-report");
+      if(changed&&report){
+        const file=report.querySelector('input[type="file"]');
+        S.deep.deferred=!!file?.files?.length&&next?.id===previous?.id&&!S.busy;
+        if(!S.deep.deferred){
+          // The native toggle event may still be queued when the report is replaced.
+          report.querySelectorAll("[data-learn-details]").forEach(rememberLearnDetails);
+          report.innerHTML=deepSelected();
+        }
+      }
+      report?.querySelectorAll("[data-learn-details]").forEach(details=>{
+        details.ontoggle=()=>rememberLearnDetails(details);
+      });
+    }
+  })();
+  S.deep={...current,pending:request,error:false};
+  await request;
+}
+
+function paintDeepHistory(){
+  const container=$("#deep-history");
+  if(!container) return;
+  container.querySelectorAll("[data-learn-details]").forEach(rememberLearnDetails);
+  container.innerHTML=deepHistory();
+  container.querySelectorAll("[data-learn-details]").forEach(details=>{
+    details.ontoggle=()=>rememberLearnDetails(details);
+  });
+}
+function deepHandoffSites(row,route){
+  return DEEP_SOURCES.filter(([id,,sourceRoute])=>sourceRoute===route&&row.options?.sources?.[id]!==false);
+}
+function deepHistory(){
+  if(S.deep?.error) return `<p class="empty">搜索记录暂时读不到。</p>${deepButton("reload","重试")}`;
+  if(!S.deep?.rows) return '<p class="empty">正在读取搜索记录…</p>';
+  const f=deepFilters(), all=S.deep.rows, selected=load(deepKey("selected"),"");
+  const pending=all.flatMap(row=>{
+    const routes=["B","C"].filter(route=>!row[route.toLowerCase()+"_received"]&&deepHandoffSites(row,route).length);
+    return routes.length?[{row,routes}]:[];
+  });
+  const rows=all.filter(row=>{
+    const day=ymd(new Date(row.created_at));
+    return matchesSearch(row.title,f.q)&&(!f.from||day>=f.from)&&(!f.to||day<=f.to)&&
+      (!f.state||deepStatus(row)===f.state)&&(!f.hide||row.qualified==null||row.revision!==row.published_revision);
+  });
+  if(f.sort==="old") rows.reverse();
+  if(f.sort==="title") rows.sort((a,b)=>a.title.localeCompare(b.title,"zh"));
+  return `${pending.length?deepDetails("pending","本机待办（"+pending.length+"）",
+    `<ul class="steps">${pending.map(({row,routes})=>`<li>${deepButton("open",esc(row.title),row.id)} · ${routes.join(" / ")} 路</li>`).join("")}</ul>`):""}
+    <p class="sub">${rows.length} 条搜索</p>${rows.length?rows.map(row=>
+    `<button class="row deep-history-row" type="button" data-act="deep-open" data-id="${esc(row.id)}" aria-pressed="${row.id===selected}">
+      <span class="t">${esc(row.title)}</span><span class="deep-status">${esc(ymd(new Date(row.created_at)))} · ${learnName(DEEP_STATES,deepStatus(row))}</span>
+    </button>`).join(""):`<p class="empty">${all.length?"没有符合筛选条件的搜索。":"还没有搜索记录。提交学习问题后会显示在这里。"}</p>`}`;
+}
+
+function deepSearchView(){
+  const draft=load(deepKey("draft","request"),{}), f=deepFilters();
+  return `${detailNav("深度搜索",load(deepKey("back"),"learning"))}
+    <section class="focus deep-card">
+      <form class="learn-track" data-deep-form="request">
+        <h2>找学习路线</h2>
+        ${learnField(["title","搜索标题","text",150,true],draft.title)}
+        ${learnField(["query","想查什么？","textarea",3000,true],draft.query)}
+        <div class="deep-fields">
+          ${learnField(["level","目前的水平","text",1000,true],draft.level)}
+          ${learnField(["goal","想学到什么程度？","text",1000,true],draft.goal)}
+        </div>
+        <p class="err" data-learn-error role="alert"></p>
+        <div class="chips"><button class="btn primary" type="submit">发起搜索</button>
+          ${deepButton("settings","搜索设置")}${deepButton("reload","刷新结果")}</div>
+      </form>
+    </section>
+    <section class="focus deep-card">
+      <h2>搜索历史</h2>
+      ${learnLabel("按标题搜索",`<input class="f" type="search" data-deep-filter="q" value="${esc(f.q)}">`)}
+      <div class="deep-fields">
+        ${learnLabel("开始日期",`<input type="date" class="f" data-deep-filter="from" value="${esc(f.from)}">`)}
+        ${learnLabel("结束日期",`<input type="date" class="f" data-deep-filter="to" value="${esc(f.to)}">`)}
+        ${learnLabel("状态",`<select class="f" data-deep-filter="state">${learnOptions(DEEP_STATES,f.state)}</select>`)}
+        ${learnLabel("排序",`<select class="f" data-deep-filter="sort">${learnOptions([["new","最新在前"],["old","最早在前"],["title","按标题"]],f.sort)}</select>`)}
+      </div>
+      <label class="setting-switch"><input type="checkbox" data-deep-filter="hide" ${f.hide?"checked":""}>隐藏已出报告的搜索</label>
+      <div id="deep-history" aria-live="polite">${deepHistory()}</div>
+    </section>
+    <div id="deep-report">${deepSelected()}</div>`;
+}
+function deepSelected(){
+  const row=S.deep?.detail, selected=load(deepKey("selected"),"");
+  if(!row||row.id!==selected) return "";
+  const report=row.report, status=deepStatus(row);
+  return `<article class="focus deep-card">
+    <div class="learn-toolbar"><h2>${esc(row.title)}</h2><span class="chip deep-status">${learnName(DEEP_STATES,status)}</span></div>
+    ${status==="queued"?'<p class="sub">已加入云端队列。A 路将在 worker 下次执行时搜索公开网页。</p>':
+      status==="updating"?'<p class="sub">证据已收到，等待 worker 汇总。已有报告会保留到新版生成。</p>':""}
+    ${deepHandoff(row)}
+    ${report?deepReport(row):""}
+  </article>`;
+}
+function deepHandoff(row){
+  const b=deepHandoffSites(row,"B"), c=deepHandoffSites(row,"C"), id=row.id;
+  if(!b.length&&!c.length) return '<p class="sub">本次关闭了需要本机协助的来源。</p>';
+  const task=(route,items,received)=>items.length?`<li><strong>${route} 路 · ${route==="B"?"Claude Chrome":"Codex"} · ${received?"已回传":"待本机执行"}</strong>
+    <span>${items.map(([,label])=>label).join("、")}</span></li>`:"";
+  return deepDetails("handoff."+id,"本机搜索待办",
+    `<ul class="steps deep-handoff">${task("B",b,row.b_received)}${task("C",c,row.c_received)}
+      ${b.length?'<li>C 路也可处理 B 路打不开的站点。</li>':""}</ul>
+      <p class="sub">先检查 Chrome 登录状态。遇到登录或验证码时，把该来源记为未覆盖，待用户本人处理后再补搜。</p>
+      <div class="chips">${deepButton("export","复制本机任务 JSON",id)}</div>
+      <form class="learn-track" data-deep-form="handoff" data-id="${esc(id)}">
+        ${learnLabel("选择 B/C 路回传文件",'<input type="file" class="f" accept=".json,application/json" name="evidence" required>')}
+        <p class="err" data-learn-error role="alert"></p><button class="btn small" type="submit">提交回传文件</button>
+      </form>`,!row.report);
+}
+const deepReviewUsage=(item,index)=>`第 ${index+1} 份 · ${item.route} 路 · ${item.elapsed_ms==null?"耗时未记录":Math.round(item.elapsed_ms/1000)+" 秒"} · ${item.tokens==null?"token 未记录":item.tokens+" token"} · ${item.cost_usd==null?"费用未记录":"US$"+item.cost_usd.toFixed(3)}`;
+function deepReport(row){
+  const {report,id}=row, review=report.review;
+  const coverage=report.coverage.map(r=>[esc(deepName(r.source)),esc(r.route),r.covered?"已覆盖":"没覆盖",
+    esc(r.terms.join(" / ")||"—"),esc(`看 ${r.reviewed} 条 · 打开 ${r.opened} 页 · 评论 ${r.comments} 条`),
+    esc([r.findings,r.reason].filter(Boolean).join(" · ")||"—")]);
+  const compare=report.candidates.map((r,index)=>[
+    `${learnLink(r.source_url,r.title)}<p class="sub">${r.verified?"已核对":"原始资源页未核对"} · ${deepLabel(r.author)}</p>
+      ${r.versions.length?deepDetails(`version.${id}.${r.group}.${r.edition}`,"版本与来源",
+        `<ul class="steps">${r.versions.map(v=>`<li>${learnLink(v.url,v.label||v.title)} · ${esc(v.route)} 路 · ${deepRights(v.rights)}${v.promotional?" · 有引流线索":""}${v.verified?"":" · 未核对"}</li>`).join("")}</ul>`):""}`,
+    `${learnName(DEEP_LANES,r.lane)} · ${r.difficulty==="advanced"?"进阶":"入门"}<br>${r.requires_code==null?"是否写代码待核实":r.requires_code?"要写代码":"不写代码"}<br>${deepLabel(r.requirements)}`,
+    `${deepLabel(r.language)} · ${deepLabel(r.format)}<br>${r.chapter_count==null?"章节数未核实":r.chapter_count+" 章"} · ${deepLabel(r.duration)}<br>作业：${deepLabel(r.assignments)}`,
+    `${deepLabel(r.price)}<br>${deepLabel(r.updated)}`,
+    `<strong>${esc(r.score)} 分</strong> · 可信度 ${esc(r.credibility)}%
+     ${deepDetails(`score.${id}.${r.group}.${r.edition}`,"评分理由和评价",
+       `<p class="sub">${esc(r.credibility_reason||"")}</p><ul class="steps">${DEEP_FACTORS.map(([key,label])=>`<li>${label} ${r.factors[key].value}/5（权重 ${report.weights[key]}） · ${esc(r.factors[key].reason)}</li>`).join("")}</ul>
+       ${deepReferrals(r.referrals)}`)}`,
+    `${esc(r.outcome)}${r.tradeoff&&r.tradeoff!==r.outcome?`<p class="sub">${esc(r.tradeoff)}</p>`:""}
+      ${r.can_import?`<div>${deepButton("choose","转成学习路线",id,index)}</div>`:""}`
+  ]);
+  const creators=report.creators.map(r=>[learnLink(r.url,r.name),deepLabel(r.platform),deepLabel(r.topics),deepReferrals(r.referrals)]);
+  const recommended=DEEP_LANES.map(([key,label])=>{
+    const group=report.recommendations[key]||[];
+    return `<div><h4>${label}</h4>${group.length?`<ul class="steps">${group.map((item,i)=>{
+      const r=report.candidates[item.index];
+      return `<li><strong>${i?"备选 "+i:"主线"} · ${learnLink(r.source_url,r.title)}</strong>
+        <p>${esc(item.reason)}</p>${r.can_import?deepButton("choose","转成学习路线",id,item.index):""}</li>`;
+    }).join("")}</ul>`:'<p class="sub">没有已核对的推荐。</p>'}</div>`;
+  }).join("");
+  return `
+    ${report.reasons.length?`<div class="note"><strong>不合格原因</strong>${deepList(report.reasons)}</div>`:""}
+    ${deepDetails(id+".coverage","搜索记录与来源覆盖",`<p class="sub">A 路执行 ${report.attempts} 次。每个启用的来源如下。</p>
+      ${report.cloud?.length?`<p class="sub">A 路单独校验的缺口</p>${deepList(report.cloud)}`:""}
+      ${report.subquestions.length?deepList(report.subquestions):""}
+      ${deepTable(["来源","路线","覆盖","搜索词","查看数量","发现与缺口"],coverage,"搜索记录与来源覆盖")}`)}
+    ${deepDetails(id+".opened",`打开核对过的（${report.opened.length}）`,report.opened.length?
+      `<ul class="steps">${report.opened.map(r=>`<li>${learnLink(r.url,r.title)} · ${esc(deepName(r.source))} · ${esc(r.route)} 路<p>${esc(r.detail)}</p></li>`).join("")}</ul>`:
+      '<p class="empty">暂无可以核对的打开记录。</p>')}
+    ${deepDetails(id+".compare",`候选对比（${compare.length}）`,compare.length?
+      deepTable(["候选与版本","起点与界面","结构与时长","价格与更新","评分与评价","取舍"],compare,"候选对比"):
+      '<p class="empty">本次没有符合格式的候选。</p>')}
+    ${deepDetails(id+".creators",`博主和博客（${creators.length}）`,creators.length?
+      deepTable(["作者主页","平台","内容","推荐来源"],creators,"博主和博客"):
+      '<p class="empty">本次没有核对过的博主主页。</p>')}
+    ${deepDetails(id+".recommend","推荐",recommended,true)}
+    ${deepDetails(id+".unknown","还不知道的",report.unknowns.length?deepList(report.unknowns):'<p class="sub">报告没有记录其他待核实事项。</p>')}
+    ${deepDetails(id+".review","搜索复盘",`<p>打开核对 ${review.pages} 页。</p><ul class="steps">${review.usage.map((item,index)=>
+      `<li>${esc(deepReviewUsage(item,index))}${item.searches?.length?deepList(item.searches.map(r=>
+        `${deepName(r.source)} · ${r.terms.join(" / ")||"未记录搜索词"} · 看 ${r.reviewed} 条 · 打开 ${r.opened} 页${r.reason?" · "+r.reason:""}`)):""}</li>`).join("")}</ul>
+      ${review.gaps.length?deepList(review.gaps.map(r=>`${deepName(r.source)}（${r.route} 路）· ${r.reason}`)):""}
+      <h4>下次怎么改</h4>${review.next.length?deepList(review.next):'<p class="sub">本次没有记录调整建议。</p>'}`)}
+    <div class="chips">${deepButton("feedback","这次不对",id)}
+      ${row.feedback?'<span class="sub">已保存反馈</span>':""}</div>`;
+}
+const deepTimestamp=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)&&Number.isFinite(Date.parse(value));
+const deepRights=value=>({official:"官方",authorized:"已授权",mirror:"镜像或搬运",unknown:"授权未核实"})[value]||"授权未核实";
+function deepReferrals(rows){
+  return rows?.length?`<ul class="steps">${rows.map(r=>`<li>${learnLink(r.url,r.by||"评价来源")} · ${esc(r.detail)}${r.verified?"":" · 未核对"}${r.promotional?" · 有引流线索":""}</li>`).join("")}</ul>`:
+    '<p class="sub">未记录评价来源。</p>';
+}
+function deepSettingsSheet(){
+  const st=S.settings?.deep_search_settings||{}, draft=load(deepKey("draft","settings"),{});
+  const depth=draft.depth??st.depth??"standard";
+  const field=(name,label,type,max,base,min=0,required=false)=>learnField([name,label,type,max,required,min],draft[name]??base);
+  openSheet(`<form class="learn-track" data-deep-form="settings">
+    <h2>深度搜索设置</h2>
+    ${field("depth","深度档位","choice",[["standard","标准"],["deep","更深"]],depth)}
+    <p class="sub">切换档位会带入对应的查看条数。保存后用于下一次搜索。</p>
+    <div class="deep-fields">${DEEP_LIMITS.map(([name,label,min,max,deeper])=>
+      field(name,label,"number",max,st[name]??(depth==="deep"?deeper:min),min,true)).join("")}</div>
+    <h3>来源开关</h3>
+    <div class="deep-fields">${DEEP_SOURCES.map(([key,label,route])=>
+      field("source-"+key,`${label}（${route} 路）`,"checkbox",0,st.sources?.[key]!==false)).join("")}</div>
+    <h3>打分权重</h3>
+    <div class="deep-fields">${DEEP_FACTORS.map(([key,label])=>field("weight-"+key,label,"number",100,st.weights?.[key]??25,0,true)).join("")}</div>
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button class="btn primary" type="submit">保存设置</button>${actionButton("close-sheet","关闭")}</div>
+  </form>`,{type:"deep-settings"});
+}
+function deepFeedbackSheet(row){
+  const draft=load(deepKey("draft","feedback."+row.id),{});
+  openSheet(`<form class="learn-track" data-deep-form="feedback" data-id="${esc(row.id)}">
+    <h2>这次不对</h2><p class="sub">${esc(row.title)}</p>
+    ${learnField(["note","哪里需要改？","textarea",1000,true],draft.note??row.feedback)}
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips"><button class="btn primary" type="submit">保存反馈</button>${actionButton("close-sheet","关闭")}</div>
+  </form>`,{type:"deep-feedback",id:row.id});
+}
+function deepChooseSheet(row,index){
+  const r=row.report?.candidates?.[index];
+  if(!r?.can_import) return;
+  const choices=(learnData()?.areas||[]).flatMap(area=>area.parallel
+    ?LEARN_LANES.map(([lane,label])=>[area.id+"|"+lane,area.title+" · "+label])
+    :[[area.id+"|principles",area.title+" · 自学路线"]]);
+  const draft=load(deepKey("draft","import."+row.id+"."+index),{});
+  const preferred=load(deepKey("area"),"");
+  const defaultChoice=choices.find(([key])=>key===draft.destination)||
+    choices.find(([key])=>key===preferred+"|"+r.lane)||choices.find(([key])=>key.startsWith(preferred+"|"))||
+    choices.find(([key])=>key.endsWith("|"+r.lane))||choices[0];
+  openSheet(`<form class="learn-track" data-deep-form="import" data-id="${esc(row.id)}" data-index="${index}">
+    <h2>转成学习路线</h2><p>${esc(r.title)} · ${r.chapters.length} 章</p>
+    ${choices.length?learnField(["destination","导入到","choice",choices],defaultChoice[0]):
+      '<p class="empty">先在学习页创建一个方向，再回来导入。</p>'}
+    <p class="err" data-learn-error role="alert"></p>
+    <div class="chips">${choices.length?'<button class="btn primary" type="submit">导入路线</button>':deepButton("learn","去学习页")}
+      ${actionButton("close-sheet","关闭")}</div>
+  </form>`,{type:"deep-import",id:row.id,index,revision:row.published_revision});
+}
+const deepDraftName=(form)=>form.dataset.deepForm+(form.dataset.id?"."+form.dataset.id:"")+
+  (form.dataset.index!=null?"."+form.dataset.index:"");
+function deepInput(field){
+  const filter=field.dataset.deepFilter;
+  if(filter){
+    const value=field.getAttribute("type")==="checkbox"?field.checked:field.value;
+    save(deepKey("history"),{...deepFilters(),[filter]:value});
+    paintDeepHistory();
+    return true;
+  }
+  const form=field.closest("[data-deep-form]");
+  if(!form||!field.getAttribute("name")) return false;
+  if(form.dataset.deepForm==="handoff") return true;
+  const values=learnValues(form);
+  if(form.dataset.deepForm==="settings"&&field.getAttribute("name")==="depth"){
+    for(const [name,,min,,deeper] of DEEP_LIMITS) values[name]=values.depth==="deep"?deeper:min;
+    save(deepKey("draft","settings"),values);
+    deepSettingsSheet();
+  }else save(deepKey("draft",deepDraftName(form)),values);
+  return true;
+}
+async function deepImportId(parts){
+  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(parts))));
+  digest[6]=(digest[6]&15)|128; digest[8]=(digest[8]&63)|128;
+  const hex=[...digest.slice(0,16)].map(byte=>byte.toString(16).padStart(2,"0")).join("");
+  return hex.replace(/^(........)(....)(....)(....)/,"$1-$2-$3-$4-");
+}
+async function deepSubmit(form){
+  const type=form.dataset.deepForm,id=form.dataset.id, v=learnValues(form), key=deepKey("draft",deepDraftName(form));
+  if(!beginWrite()) return;
+  const button=form.querySelector('[type="submit"]'), error=form.querySelector("[data-learn-error]");
+  button.disabled=true; error.textContent="";
+  try{
+    if(type==="request"){
+      const input=Object.fromEntries(["title","query","level","goal"].map(name=>["p_"+name,v[name].trim()]));
+      if(Object.values(input).some(value=>!value)) throw new Error("请填写标题、学习问题、水平和目标。");
+      const opKey=deepKey("request-operation"), request=learnOperationId(opKey,input);
+      await q(sb.rpc("web_deep_search_request",{p_id:request,...input}),"搜索未提交");
+      save(key,null);save(opKey,null);save(deepKey("selected"),request);
+      for(const field of form.querySelectorAll("[name]")) field.value="";
+      toast("搜索已加入队列");
+      await readDeep(true);
+    }else if(type==="settings"){
+      const opts={depth:v.depth,sources:Object.fromEntries(DEEP_SOURCES.map(([source])=>[source,v["source-"+source]])),
+        weights:Object.fromEntries(DEEP_FACTORS.map(([factor])=>[factor,Number(v["weight-"+factor])]))};
+      for(const [name,,min,max] of DEEP_LIMITS){
+        const value=Number(v[name]);
+        if(!Number.isInteger(value)||value<min||value>max) throw new Error("请检查查看条数的范围。");
+        opts[name]=value;
+      }
+      if(Object.values(opts.weights).some(weight=>!Number.isInteger(weight)||weight<0||weight>100))
+        throw new Error("权重须为 0 到 100 的整数。");
+      if(!Object.values(opts.weights).some(weight=>weight>0)) throw new Error("至少有一项权重大于 0。");
+      if(!DEEP_SOURCES.some(([source,,route])=>route==="A"&&opts.sources[source])) throw new Error("至少开启一个 A 路来源。");
+      await q(sb.from("settings").update({deep_search_settings:opts}).eq("user_id",S.user.id).select("user_id").single(),"设置未保存");
+      S.settings.deep_search_settings=opts;save(key,null);closeSheet();toast("搜索设置已保存");
+    }else if(type==="handoff"){
+      const file=form.querySelector('[name="evidence"]').files?.[0];
+      if(!file||file.size>630000) throw new Error("请选择 630 KB 以内的回传 JSON 文件。");
+      let raw;
+      try{raw=JSON.parse(await file.text());}catch{throw new Error("回传文件不是有效 JSON。");}
+      if(raw?.version!==1||raw.request_id!==id||!["B","C"].includes(raw.route)||
+        !deepTimestamp(raw.generated_at)||!Array.isArray(raw.sources)||!Array.isArray(raw.candidates)||
+        raw.sources.some(row=>!DEEP_SOURCES.some(([key,,route])=>key===row?.source&&(route===raw.route||raw.route==="C"&&route==="B"))))
+        throw new Error("清单的请求编号、路线或来源不符合交接格式。");
+      const result=await q(sb.rpc("web_deep_search_handoff",{p_id:id,p_route:raw.route,p_evidence:raw}),"回传未保存");
+      toast(result===-1?"已有更新的回传，保留了新版。":"已保存回传。新证据会进入下一版报告。");
+      form.querySelector('[name="evidence"]').value="";
+      await readDeep(true);
+    }else if(type==="feedback"){
+      await q(sb.rpc("web_deep_search_feedback",{p_id:id,p_note:v.note.trim()}),"反馈未保存");
+      save(key,null);closeSheet();toast("反馈已保存");await readDeep(true);
+    }else if(type==="import"){
+      const row=S.deep?.detail, panel=S.panel, index=Number(form.dataset.index);
+      if(row?.id!==id||!panel||panel.revision!==row.published_revision) throw new Error("报告已更新，请重新选择候选。");
+      const raw=row.report?.candidates?.[index];
+      if(!raw?.can_import) throw new Error("这份候选没有核对过的章节大纲。");
+      const [area,lane]=v.destination.split("|");
+      const candidate=learnSearchCandidates(JSON.stringify([{...raw,source_url:raw.import_url||raw.source_url}]),lane)[0];
+      const routeId=await deepImportId([id,raw.group||raw.title,raw.edition||"",area,lane]);
+      const existing=learnFind("tracks",routeId);
+      const route=existing?.area_id===area&&existing.lane===lane?existing.id:
+        await learnRpc("import_route",{p_id:routeId,p_area:area,p_candidate:candidate},"路线未导入");
+      save(key,null);closeSheet();
+      learnSave({tab:"routes",track:route,q:"",area:"",lane,parallelArea:learnFind("areas",area)?.parallel?area:""});
+      changeView("learning");await readLearning(true);toast("路线和原始大纲已导入");
+    }
+  }catch(e){
+    error.textContent=e.message||"没保存上。";
+  }finally{
+    button.disabled=false; S.busy=false;
+  }
+}
+async function deepAction(action,el){
+  const {id,v}=el.dataset;
+  if(S.busy) return;
+  if(action==="enter"){
+    save(deepKey("back"),S.view==="learning"?"learning":"home");
+    if(id){save(deepKey("area"),id);closeSheet();}
+    const alreadyLoaded=!!S.deep?.rows;
+    changeView("deepSearch");
+    if(alreadyLoaded) void readDeep(true);
+    return;
+  }
+  if(action==="learn"){closeSheet();return changeView("learning");}
+  if(action==="settings") return deepSettingsSheet();
+  if(action==="reload") return readDeep(true);
+  if(action==="open"){
+    save(deepKey("selected"),id);
+    return readDeep(true);
+  }
+  const row=S.deep?.detail;
+  if(!row||row.id!==id) return;
+  if(action==="feedback") return deepFeedbackSheet(row);
+  if(action==="choose"){
+    await readLearning(true);
+    if(S.view==="deepSearch"&&S.deep?.detail?.id===id){
+      if(row.published_revision===S.deep.detail.published_revision) deepChooseSheet(row,Number(v));
+      else toast("报告已更新，请重新选择候选。");
+    }
+    return;
+  }
+  if(action==="export"){
+    const b=deepHandoffSites(row,"B").map(([key])=>key);
+    const c=deepHandoffSites(row,"C").map(([key])=>key);
+    const output=JSON.stringify({version:1,request_id:id,query:row.query,level:row.level,goal:row.goal,
+      routes:{B:b,C:c,C_fallback:b},settings:row.options},null,2);
+    try{await navigator.clipboard.writeText(output);toast("已复制本机任务");}
+    catch{
+      openSheet(`<h2>本机任务</h2>${learnLabel("复制这份任务 JSON",`<textarea readonly class="f">${esc(output)}</textarea>`)}
+        ${actionButton("close-sheet","关闭")}`);
+    }
+  }
+}
+
 /* ---------- boot ---------- */
 // Never await Supabase calls inside onAuthStateChange: supabase-js holds a lock there and the calls deadlock.
 async function boot(){
@@ -4760,6 +5207,18 @@ async function boot(){
   const card=new URLSearchParams(location.search).get("card"); // opened from a Shortcut nudge
   if(card){ const a=S.acts.find(x=>x.id===card); if(a) actSheet(a); else { const t=S.tasks.find(x=>x.id===card); if(t) editSheet(t); } history.replaceState(null,"",location.pathname); return; }
   const panel=load(userKey("panel"),null);
+  if(panel?.type==="deep-settings") deepSettingsSheet();
+  if(panel?.type==="deep-feedback"||panel?.type==="deep-import"){
+    await readDeep();
+    const row=S.deep?.detail;
+    if(S.user===user&&row?.id===panel.id&&row.report&&$("#sheet").hidden){
+      if(panel.type==="deep-feedback") deepFeedbackSheet(row);
+      else if(panel.revision===row.published_revision){
+        await readLearning();
+        if(S.user===user&&S.view==="deepSearch"&&$("#sheet").hidden) deepChooseSheet(row,panel.index);
+      }
+    }
+  }
   if(panel?.type==="stop"&&S.session?.id===panel.id) stopSheet();
   if(panel?.type?.startsWith("learning-")){
     if(["learning-stop","learning-continue"].includes(panel.type)) restoreLearningPanel(panel);
@@ -4801,7 +5260,7 @@ sb.auth.onAuthStateChange((_e,session)=>{
   closeInterlude();
   if(!$("#sheet").hidden) closeSheet();
   const toastBox=$("#toast"); toastBox.hidden=true; toastBox.innerHTML=""; clearTimeout(tt);
-  Object.assign(S,{user:u,loaded:false,loadError:false,tasks:[],acts:[],rules:[],rulesError:false,outlines:[],outlineError:false,session:null,settings:null,rec:{},projectTime:null,activityLikes:null,progress:null,openingChecked:false,pick:0,learning:null,learningPanelRestore:null,learningRecommendation:null});
+  Object.assign(S,{user:u,loaded:false,loadError:false,tasks:[],acts:[],rules:[],rulesError:false,outlines:[],outlineError:false,session:null,settings:null,rec:{},projectTime:null,activityLikes:null,progress:null,openingChecked:false,pick:0,learning:null,learningPanelRestore:null,learningRecommendation:null,deep:null});
   if(u){ S.pick=load(userKey("pick"),0); S.view=load(userKey("view"),"home"); S.cal.day=load(userKey("calendarDay"),null); }
   if(u) setTimeout(boot,0); else render();
 });
