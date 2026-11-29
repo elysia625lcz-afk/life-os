@@ -353,6 +353,33 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
 .ex-days{border:1px solid var(--line);border-radius:8px;min-width:0}
 .ex-days .chip{display:inline-flex;align-items:center;gap:3px}
 @media(min-width:850px){.ex-layout{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.daily-plan { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+.daily-plan .capture input { flex-basis:0px; min-width:0; }
+.daily-plan .capture button { min-width:5.5rem; }
+.plan-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(245px,.85fr); gap:16px; align-items:start; }
+.plan-calendar,.plan-chat { min-width:0; }
+.plan-chat { grid-column:2; grid-row:1; position:sticky; top:12px; }
+.plan-chat-mobile { display:none; }
+.plan-chat-log { max-height:min(54vh,600px); overflow:auto; overscroll-behavior:contain; }
+.plan-chat-message { margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.plan-chat-user { justify-self:end; background:var(--soft); border:1px solid var(--line); border-radius:12px; padding:7px 10px; }
+.plan-chat-stages { display:grid; gap:4px; margin:8px 0; padding:0; list-style:none; }
+.plan-chat-stages time { margin-inline-end:8px; font-variant-numeric:tabular-nums; }
+.plan-chat-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+@media(max-width:1023px) {
+  .plan-columns { grid-template-columns:minmax(0,1fr); }
+  .plan-chat-mobile { display:inline-flex; }
+  .plan-chat { display:none; position:fixed; inset:auto 0 0; z-index:12; max-height:82dvh; overflow:auto;
+    padding:14px 14px max(14px,env(safe-area-inset-bottom)); border-radius:18px 18px 0 0;
+    background:var(--card); box-shadow:0 -10px 40px #0003; }
+  .plan-chat[data-open="true"] { display:block; }
+  .plan-chat-log { max-height:44dvh; }
+}
+.daily-plan-job { border-top:1px solid var(--line); padding:8px 0; overflow-wrap:anywhere; }
+.daily-plan-job summary { cursor:pointer; }
+.daily-plan-change { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; margin:8px 0; }
+.daily-plan-change strong,.daily-plan-change .sub { grid-column:1; }
+.daily-plan-change button { grid-column:2; grid-row:1 / span 2; align-self:center; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -854,7 +881,7 @@ function render(swapped=false){
   app.classList.remove("is-desktop");
   if(!S.user){ stopTick(); app.innerHTML=loginView(); return; }
   if(!S.loaded){ app.innerHTML=S.loadError?`<div style="margin:auto 0;display:flex;flex-direction:column;gap:12px"><p class="note">没读到你的数据，可能是网络不稳。</p><button class="btn primary" data-act="retry">重试</button><button class="btn" data-act="logout">退出登录</button></div>`:`<p class="empty">正在读取…</p>`; return; }
-  if(S.session){ app.innerHTML=timerView(); startTick(); return; }
+  if(S.session&&!(S.planDuringTimer&&S.view==="cal")){ app.innerHTML=timerView(); startTick(); return; }
   stopTick();
   const views={all:allView,cal:calView,inbox:inboxView,projects:projectsView,routines:routineView,wishes:wishView,rules:rulesView,activities:activitiesView,school:schoolView,learning:learningView,deepSearch:deepSearchView,exercise:exerciseView};
   const desktop=!!desktopMedia?.matches, view=views[S.view];
@@ -865,10 +892,18 @@ function render(swapped=false){
       <div class="stack desktop-right" data-view="${page}">${current()}${pageEdge(page)}</div></div>`;
   }else app.innerHTML=(view?view():homeView(swapped))+pageEdge(view?S.view:"home");
   if(S.view==="cal"){
+    if(!weekMode()) void planHistory();
     $("#calendar-filter").ontoggle=ev=>{
       if(ev.target.isConnected) save(userKey("calendarFilterOpen"),ev.target.open);
     };
     ensureRecord();
+    paintPlanResults();
+    const log=$("#daily-plan-results");
+    if(log){
+      const key=userKey("planChatScroll."+planHistoryDay());
+      log.scrollTop=load(key,log.scrollHeight);
+      log.onscroll=()=>{if(log.isConnected) save(key,log.scrollTop);};
+    }
   }
   if(S.view==="school") bindSchoolView();
   if(S.view==="learning") void readLearning();
@@ -927,6 +962,7 @@ function homeView(swapped){
     <p class="note">${filter.minutes||filter.area?"没有符合时间和类别的建议。可以改一下条件。":inboxTasks().length?"先整理收件箱，或在下面记一件事。":"可以在下面记一件事，之后进收件箱整理。"}</p></section>`}
   <form class="capture" id="cap" autocomplete="off"><input id="capin" placeholder="记一下…（回车保存）" aria-label="记一下" value="${esc(load("capDraft",""))}"><button type="submit">记下</button></form>
   <div class="today-progress" id="today-progress">${progressMarkup()}</div>
+  ${(S.dailyPlan?.jobs?.some(j=>j.mode==="morning"&&j.state==="applied")||S.tasks.some(t=>t.plan_date===planToday()&&t.plan_start&&t.status==="todo"))?planBtn("open","不对，去改"):""}
   ${overdue?`<button class="warnbox school-overdue" data-act="school-overdue">有 ${overdue} 份作业过期了</button>`:""}
   ${inboxTasks().length?`<button class="row" data-act="inbox">收件箱 ${inboxTasks().length} 条</button>`:""}
   ${over?`<button class="warnbox" data-act="replan" style="text-align:left;border:0">今天排的事比睡前剩的时间多 ${fmtMin(planned-left)}。点这里一键重排</button>`:""}
@@ -995,6 +1031,7 @@ function timerView(){
       ${S.session.learning_chapter_id?learnBtn("timer-quiz","章节 Quiz"):S.session.learning_project_id?learnBtn("project","打开项目",S.session.learning_project_id):""}</div>
       ${learnRelativeResume(learnFind("chapters",S.session.learning_chapter_id))}
       ${S.session.learning_material?.body?`<details><summary>章节正文</summary><div class="learn-original">${esc(S.session.learning_material.body)}</div></details>`:""}`:""}
+    <div id="daily-plan-timer" hidden>${planBtn("open","重排后面的")}</div>
     <button class="btn primary" data-act="stop">停下</button></section>`;
 }
 let tick=0;
@@ -1002,6 +1039,7 @@ function startTick(){ stopTick(); const f=()=>{ const s=S.session; if(!s) return
   const end=new Date(s.started_at).getTime()+s.planned_min*60000, ms=end-Date.now(), over=ms<0, a=Math.abs(ms);
   const c=$("#clock"), sub=$("#clocksub"), arc=$("#arc"); if(!c) return;
   c.textContent=pad(Math.floor(a/60000))+":"+pad(Math.floor(a/1000)%60);
+  const plan=$("#daily-plan-timer");if(plan) plan.hidden=!over;
   sub.textContent=over?"超时了，想停就停":"还剩";
   arc.setAttribute("stroke-dashoffset",String(578*(over?1:1-ms/(s.planned_min*60000))));
   arc.setAttribute("stroke",over?"var(--wash-ink)":"var(--wash-mark)"); }; f(); tick=setInterval(f,1000); }
@@ -1685,7 +1723,11 @@ function calView(){
       ${day!==today()?`<button class="iconbtn" data-act="cal-day" data-v="0">今天</button>`:"<span></span>"}</div>
     ${pageNote("cal")}
     ${calendarTools()}
-    <div class="sum">${ready?`<span>娱乐 <b>${fmtMin(Math.round(fun))}</b></span>${[...perApp].sort((a,b)=>b[1]-a[1]).map(([a,m])=>`<span><i class="dot" style="background:${appColor(a)}"></i>${esc(a)} ${Math.round(m)} 分</span>`).join("")}<span>做事 <b>${fmtMin(Math.round(work))}</b></span>`:failed?`<span class="sub">没读到这一天的记录。</span><button class="btn small" data-act="retry-record">重试</button>`:`<span class="sub">正在读取这一天的记录…</span>`}</div>
+    <div class="plan-chat-mobile chips">${planBtn("chat-open","计划 AI")}
+      <span id="daily-plan-mobile-reminder">${planMobileReminder()}</span></div>
+    <div class="plan-columns">
+    ${planTimeline()}
+    <div class="plan-calendar stack"><div class="sum">${ready?`<span>娱乐 <b>${fmtMin(Math.round(fun))}</b></span>${[...perApp].sort((a,b)=>b[1]-a[1]).map(([a,m])=>`<span><i class="dot" style="background:${appColor(a)}"></i>${esc(a)} ${Math.round(m)} 分</span>`).join("")}<span>做事 <b>${fmtMin(Math.round(work))}</b></span>`:failed?`<span class="sub">没读到这一天的记录。</span><button class="btn small" data-act="retry-record">重试</button>`:`<span class="sub">正在读取这一天的记录…</span>`}</div>
     ${unscheduled.length?`<div><p class="label" style="margin:0 0 4px">计划了、没定时间</p><div class="list">${unscheduled.map(t=>`<button class="row${t.status==="done"?" done":""}" data-act="edit" data-id="${t.id}"><span class="dot" style="background:${areaColor(t.area)}"></span><span class="t">${esc(t.title)}</span><span class="faint">${t.status==="done"?"已完成":t.est_min?fmtMin(t.est_min):""}</span></button>`).join("")}</div></div>`:""}
     ${schoolCalendar(day,f)}
     <div class="tlhead"><span></span><span>计划</span><span>记录</span></div>
@@ -1694,7 +1736,7 @@ function calView(){
       <div class="lane">${plan.map(blk).join("")}${showNow?`<div class="nowline" style="top:${px(nowM)}px"></div>`:""}</div>
       <div class="lane">${rec.map(blk).join("")}${showNow?`<div class="nowline" style="top:${px(nowM)}px"></div>`:""}</div>
     </div>
-    ${ready&&!rec.length?`<p class="faint">这一天还没有记录。用计时器做事，或者装好快捷指令后刷视频，这里就会出现。</p>`:""}`;
+    ${ready&&!rec.length?`<p class="faint">这一天还没有记录。用计时器做事，或者装好快捷指令后刷视频，这里就会出现。</p>`:""}</div></div>`;
 }
 
 /* ---------- school assignments ---------- */
@@ -3051,6 +3093,387 @@ function activityAction(a,v){
   if(a==="activity-delete") return changeCatalog("activities",card.id,{active:false,archived:true},"活动卡已删除",{active:card.active,archived:false});
 }
 
+/* ---------- daily plan ---------- */
+const planDraftStorage=()=>userKey("dailyPlanDraft");
+const planPendingStorage=()=>userKey("dailyPlanPending");
+const planToday=()=>S.dailyPlan?.day||today();
+const planFallbacks={
+  timeout:"模型响应超时",
+  provider_limit:"模型服务限流",
+  provider_quota:"模型服务额度不足",
+  provider_error:"模型服务暂不可用",
+  invalid_response:"模型回复格式有误",
+  worker_error:"云端助手暂时无法完成",
+  missing_key:"尚未配置模型钥匙",
+  rate_limit:"已到计划 AI 调用上限",
+  model_conflict:"建议与现有安排冲突",
+  interrupted:"连接中断",
+  dispatch_missing:"会员路径尚未配置 GitHub 派发。",
+  dispatch_failed:"GitHub 未接受会员请求，请核对工作流和令牌后重试。",
+  dispatch_unknown:"暂时没收到 GitHub 回执，仍在等待云端助手。",
+  dispatch_timeout:"云端助手等待超时，请重试。",
+
+  conflict:"任务或时间有冲突，这批改动没有写入。请核对后重试。",
+  expired:"这批计划已跨日，请重新发起。",
+  manual:"今天已有手动安排。",
+};
+const planStatuses={working:"正在排…",queued:"等待云端助手",preview:"预览 · 等你确认",applied:"已应用",undone:"已撤销",empty:"已回复",error:"计划未应用",cancelled:"已取消"};
+const planModes={edit:"一句话改",replan:"重排",auto:"自动重排",morning:"醒来前安排"};
+const planBtn=(action,label,id="",extra="")=>`<button class="btn small" type="button" data-act="loop-${action}" data-id="${esc(id)}" ${extra}>${label}</button>`;
+
+const planApiModels={
+  "claude-opus-5-5":"Claude Opus 5.5","claude-sonnet-5-5":"Claude Sonnet 5.5","claude-haiku-5-5":"Claude Haiku 5.5",
+  "gpt-6.2-sol":"GPT-6.2 Sol","deepseek-flash":"DeepSeek Flash","gemini-3.6-flash":"Gemini 3.6 Flash",
+};
+const planModelLabel=model=>({...planApiModels,worker:"Claude Code 会员",rule:"晨间规则草稿"})[model]||"AI";
+const planApiCost=value=>new Intl.NumberFormat("zh-CN",{
+  style:"currency",currency:"USD",currencyDisplay:"code",maximumFractionDigits:6,
+}).format(Number(value)||0);
+const planActive=job=>["working","queued"].includes(job?.state);
+const planInteractive=job=>["edit","replan"].includes(job.mode);
+const planPendingAccepts=planActive;
+const planRequest=()=>load(planPendingStorage(),null);
+const planJobs=()=>S.dailyPlan?.jobs||[];
+const planBusy=()=>Boolean(planRequest()||planJobs().some(job=>planInteractive(job)&&planActive(job)));
+const planHistoryDay=()=>calendarDay();
+const planTimestamp=value=>value?new Date(value).toLocaleTimeString("zh-CN",{hour12:false,
+  hour:"2-digit",minute:"2-digit",second:"2-digit",timeZone:S.settings?.tz||"America/Toronto"}):"";
+
+function planStage(stage,job){
+  const model=planModelLabel(stage.model), reason=planFallbacks[stage.reason]||"";
+  return ({
+    sent:"已发送",reading:"正在读你今天的安排",thinking:model+" 思考中",checking:"正在检查有没有冲突",
+    attempt_failed:[model,reason].filter(Boolean).join(" · "),fallback:"切换到备选模型 "+model+(reason?" · "+reason:""),
+    queued:"已排队等云端助手"+(reason?" · "+reason:""),
+    runner_queued:"GitHub 已接收，通常等 1–2 分钟",dispatch_unknown:"等待 GitHub 确认",
+    worker:"Claude Code 会员已开始处理",cancelled:"已取消",
+    done:job.state==="preview"?"检查完成，等你确认":job.operations?.length?"改好了":"回复完成",
+    failed:"处理失败"+(reason?" · "+reason:""),
+  })[stage.stage]||"";
+}
+
+function planJobCard(job, latest){
+  const details=job.operations||[];
+  const label=job.model?" · "+planModelLabel(job.model):"";
+  const stages=job.stages||[];
+  const messages=planInteractive(job)?job.instruction||"重排后面的":"";
+  return `<article class="daily-plan-job stack" data-job="${esc(job.id)}">
+    ${messages?`<p class="plan-chat-message plan-chat-user">${esc(messages)}</p>`:""}
+    <div class="sub">${planModes[job.mode]} · ${job.state==="empty"&&!job.assistant?"没有可安全调整的事项":planStatuses[job.state]||""}${esc(label)}</div>
+    ${job.fallback&&planFallbacks[job.fallback]?`<div class="sub">${planFallbacks[job.fallback]}</div>`:""}
+    ${stages.length?`<details data-stages="${esc(job.id)}" ${load(userKey("dailyPlanStages."+job.id),latest||planActive(job))?"open":""}>
+      <summary class="sub">处理进度</summary><ol class="plan-chat-stages sub">${stages.map(stage=>`<li><time datetime="${esc(stage.at)}">${esc(planTimestamp(stage.at))}</time>${esc(planStage(stage,job))}</li>`).join("")}</ol></details>`:""}
+    ${job.api_usage?.tokens? `<div class="sub">API · ${Number(job.api_usage.tokens).toLocaleString("zh-CN")} token · 约 ${esc(planApiCost(job.api_usage.estimated_usd))}</div>`:""}
+    ${job.assistant||job.partial?`<p class="plan-chat-message">${esc(job.assistant||job.partial)}</p>`:""}
+    ${details.length?`<details data-changes="${esc(job.id)}" ${load(userKey("dailyPlanChanges."+job.id),true)?"open":""}>
+      <summary>${job.state==="queued"?"晨间规则草稿":job.state==="preview"?"建议改动":job.state==="cancelled"?"已放弃的建议":"改了哪几项"} · ${details.length}</summary>
+      ${details.map((op,n)=>{
+        const name=S.tasks.find(t=>t.id===op.id)?.title||op.title||"事项";
+        const when=op.op==="split"?op.blocks.map(b=>b.day+" "+b.start+"（"+b.minutes+" 分）").join("、"):
+          op.op==="someday"?"以后再说":op.op==="drop"?"已移出":op.day+(op.start?" "+op.start:"");
+        return `<div class="daily-plan-change"><strong>${esc(name)}</strong><span class="sub">${esc(when)} · ${esc(op.reason)}</span>
+          ${op.source==="ai"&&["applied","preview"].includes(job.state)?planBtn("feedback",job.feedback?.includes(n)?"已记下":"这次不对",job.id,`data-v="${n}" ${job.feedback?.includes(n)?"disabled":""}`):""}</div>`;
+      }).join("")}</details>`:""}
+    ${job.state==="preview"?`<div class="chips">${planBtn("apply","应用这批改动",job.id)}${planBtn("cancel","放弃",job.id)}</div>`:""}
+    ${job.state==="applied"?`<div>${planBtn("undo","撤销整批",job.id)}</div>`:""}
+    ${planActive(job)?`<div>${planBtn("cancel","取消",job.id)}</div>`:""}
+  </article>`;
+}
+
+function planResult(){
+  const day=planHistoryDay(), current=day===planToday(), history=S.planHistory?.day===day?S.planHistory:null;
+  const todayJobs=current?planJobs():[];
+  const byId=new Map([...(history?.jobs||[]),...todayJobs].map(job=>[job.id,job]));
+  const jobs=[...byId.values()].sort((a,b)=>(a.created_at||"").localeCompare(b.created_at||""));
+  const pending=current?planRequest():null;
+  return `<div class="stack">${S.dailyPlanError?`<p class="sub">计划服务暂时没连上。 ${planBtn("retry","重试")}</p>`:""}
+    ${history?.more?planBtn("older","更早的对话"):""}
+    ${jobs.map((job,i)=>planJobCard(job,i===jobs.length-1)).join("")}
+    ${pending&&!byId.has(pending.id)?`<p class="sub">${esc(planTimestamp(pending.sentAt))} · 已发送，等待确认收到</p>
+      <div>${planBtn("cancel","取消",pending.id)}</div>`:""}
+    ${!jobs.length&&!pending&&!S.dailyPlanError?`<p class="sub">${history?.error?"没有读到对话。 "+planBtn("history-retry","重试"):history?"这一天还没有对话。":"正在读取对话…"} </p>`:""}</div>`;
+}
+
+function planNeedsReplan(){
+  const now=wallMinutes(new Date()), day=planToday();
+  return S.dailyPlan?.overrun||S.tasks.some(t=>t.plan_date===day&&t.status==="todo"&&t.plan_start&&hm(t.plan_start)<now)
+      ||(S.session&&Date.now()>Date.parse(S.session.started_at)+S.session.planned_min*60000);
+}
+function planMobileReminder(){
+  return planHistoryDay()===planToday()&&planNeedsReplan()
+    ?planBtn("mobile-replan","重排后面的","",planBusy()?"disabled":""):"";
+}
+function planTimeline(){
+  const active=planHistoryDay()===planToday(), busy=planBusy();
+  return `<aside class="focus daily-plan plan-chat" data-open="${load(userKey("planChatOpen"),false)}" aria-label="计划 AI">
+    <div class="plan-chat-heading"><strong>计划 AI</strong><div class="plan-chat-mobile">${planBtn("chat-close","关闭")}</div></div>
+    ${S.session?planBtn("timer","返回计时"):""}
+    <div id="daily-plan-results" class="plan-chat-log" tabindex="0" aria-label="计划对话">${planResult()}</div>
+    ${active?`<div id="daily-plan-reminder">${planNeedsReplan()?planBtn("replan","重排后面的","",busy?"disabled":""):""}</div>
+    <form id="daily-plan-form" class="capture">
+      <input id="daily-plan-input" aria-label="问今天怎么排，或一句话改计划" maxlength="600" autocomplete="off" placeholder="问安排，或一句话改计划"
+        value="${esc(load(planDraftStorage(),""))}">
+      <button type="submit" ${busy?"disabled":""}>${busy?"进行中…":"发送"}</button>
+    </form>`:""}
+  </aside>`;
+}
+
+function paintPlanResults(){
+  const box=$("#daily-plan-results"), submit=$("#daily-plan-form button"), busy=planBusy();
+  if(submit){submit.disabled=busy;submit.textContent=busy?"进行中…":"发送";}
+  if(box){
+    const content=planResult();
+    if(box.planMarkup!==content){
+      const scroll=box.scrollTop, atEnd=box.scrollHeight-box.clientHeight-scroll<28;
+      box.planMarkup=content;
+      box.innerHTML=content;
+      box.scrollTop=atEnd?box.scrollHeight:scroll;
+      for(const [attr,key] of [["stages","Stages"],["changes","Changes"]]){
+        box.querySelectorAll("[data-"+attr+"]").forEach(node=>{node.ontoggle=()=>{
+          if(node.isConnected) save(userKey("dailyPlan"+key+"."+node.dataset[attr]),node.open);
+        };});
+      }
+    }
+  }
+  const reminder=$("#daily-plan-reminder");
+  if(reminder) reminder.innerHTML=planNeedsReplan()?planBtn("replan","重排后面的","",busy?"disabled":""):"";
+  const mobileReminder=$("#daily-plan-mobile-reminder");
+  if(mobileReminder) mobileReminder.innerHTML=planMobileReminder();
+}
+
+async function planHistory(older=false){
+  const user=S.user,day=planHistoryDay(),current=S.planHistory?.day===day?S.planHistory:null;
+  if(!user||S.planHistoryReading===day||(!older&&current)) return;
+  S.planHistoryReading=day;
+  const oldest=older&&current?.jobs[0];
+  try {
+    const {data,error}=await sb.rpc("web_plan",{p_action:"history",p_data:{day,
+      ...(oldest?{before:oldest.created_at,id:oldest.id}:{})}});
+    if(error||!Array.isArray(data)) throw new Error("history unavailable");
+    if(S.user===user&&planHistoryDay()===day){
+      const box=$("#daily-plan-results"), previous=box?.scrollHeight;
+      S.planHistory={day,jobs:[...data,...(oldest?current.jobs:[])],more:data.length===40};
+      paintPlanResults();
+      if(older&&box) box.scrollTop+=box.scrollHeight-previous;
+    }
+  }catch{
+    if(S.user===user&&planHistoryDay()===day&&!older){S.planHistory={day,jobs:[],error:true};paintPlanResults();}
+  }finally{if(S.user===user&&S.planHistoryReading===day) S.planHistoryReading=null;}
+}
+
+function planClearRequest(request, result){
+  if(planRequest()?.id!==request.id) return;
+  save(planPendingStorage(),null);
+  if(!["cancelled","error"].includes(result.state)&&load(planDraftStorage(),"").trim()===request.instruction){
+    save(planDraftStorage(),"");
+    const input=$("#daily-plan-input");
+    if(input?.value.trim()===request.instruction) input.value="";
+  }
+}
+
+async function planRead(){
+  const user=S.user;
+  if(!user||S.planReading===user) return;
+  S.planReading=user;
+  try{
+    const pending=planRequest();
+    const {data,error}=await sb.rpc("web_plan",{p_action:"status"});
+    if(S.user!==user||error||!data?.preferences) return;
+    const before=planJobs();
+    S.dailyPlan=data;
+    const result=pending&&data.jobs.find(j=>j.id===pending.id);
+    if(result){
+      S.dailyPlanError=false;
+      if(pending.cancelled&&planActive(result)) void planCancel(pending.id);
+      else if(!planPendingAccepts(result)) planClearRequest(pending,result);
+    }else if(pending&&S.planSending!==user){
+      const {data:saved}=await sb.rpc("web_plan",{p_action:"job",p_data:{id:pending.id}});
+      if(S.user!==user||planRequest()?.id!==pending.id) return;
+      if(saved?.id){
+        if(pending.cancelled&&planActive(saved)) void planCancel(pending.id);
+        else if(!planPendingAccepts(saved)) planClearRequest(pending,saved);
+      }else if(pending.cancelled){
+        void planCancel(pending.id);
+      }else if(S.planResumed!==pending.id){
+        S.planResumed=pending.id;
+        void planSubmit(pending.mode,true);
+      }
+    }
+    if(S.planHistory?.day===data.day&&!S.planHistory.error){
+      const jobs=new Map([...S.planHistory.jobs,...data.jobs].map(job=>[job.id,job]));
+      S.planHistory.jobs=[...jobs.values()].sort((a,b)=>(a.created_at||"").localeCompare(b.created_at||""));
+    }
+    if(!S.busy&&data.jobs.some(j=>["applied","undone"].includes(j.state)&&!before.some(b=>b.id===j.id&&b.state===j.state))) await refresh();
+    if(S.user===user){
+      paintPlanResults();
+      if(S.view==="cal"&&!weekMode()) void planHistory();
+    }
+  }catch{}finally{ if(S.planReading===user) S.planReading=null; }
+}
+
+async function planSubmit(mode, retry=false){
+  const user=S.user;
+  if(!user||S.planSending===user) return;
+  const existing=planRequest();
+  if(existing?.cancelled||(!retry&&planBusy())) return;
+  const instruction=load(planDraftStorage(),"").trim();
+  if(mode==="edit"&&!instruction&&!existing) return;
+  const request=existing||{id:crypto.randomUUID(),mode,instruction,sentAt:new Date().toISOString()};
+  save(planPendingStorage(),request);
+  S.planResumed=request.id;
+  S.planSending=user; S.dailyPlanError=false; paintPlanResults();
+  try{
+    const {data,error}=await sb.functions.invoke("plan-ai",{body:request});
+    if(S.user!==user) return;
+    if(error||!data?.id) throw new Error("plan unavailable");
+    if(data.id!==request.id&&planRequest()?.id===request.id){
+      // Another tab owns the working request. Leave this tab's draft available for its next turn.
+      save(planPendingStorage(),null);
+    }else if(!planPendingAccepts(data)&&!planRequest()?.cancelled) planClearRequest(request,data);
+    await planRead();
+  }catch{
+    if(S.user===user&&planRequest()?.id===request.id) S.dailyPlanError=true;
+  }finally{
+    if(S.planSending===user) S.planSending=null;
+    if(S.user===user) paintPlanResults();
+  }
+}
+
+async function planCancel(id){
+  const user=S.user,pending=planRequest();
+  if(!user||S.planCancelling) return;
+  S.planCancelling=id;
+  const same=pending?.id===id;
+  if(same) save(planPendingStorage(),{...pending,cancelled:true});
+  try{
+    const {data,error}=await sb.rpc("web_plan",{p_action:"cancel",p_data:{
+      id,...(same?{mode:pending.mode,instruction:pending.instruction}:{})}});
+    if(S.user!==user) return;
+    if(error) throw error;
+    if(same&&data?.id&&!planActive(data)) planClearRequest(pending,data);
+    if(data?.day&&S.planHistory?.day===data.day) S.planHistory.jobs=S.planHistory.jobs.map(job=>job.id===data.id?data:job);
+    S.dailyPlanError=false;
+    await planRead();paintPlanResults();
+  }catch{
+    if(S.user===user){S.dailyPlanError=true;paintPlanResults();}
+  }finally{if(S.planCancelling===id) S.planCancelling=null;}
+}
+
+async function planOpen(){
+  const user=S.user;
+  if(!S.dailyPlan&&!S.planReading) await planRead();
+  if(S.user!==user) return;
+  const day=planToday();
+  S.cal.day=day===today()?null:day;save(userKey("calendarDay"),S.cal.day);
+  save(userKey("calendarMode"),"day");S.rec={};
+  if(S.session) S.planDuringTimer=true;
+  save(userKey("planChatOpen"),true);
+  if(!$("#sheet").hidden) closeSheet();
+  changeView("cal");scrollTo(0,0);
+  void planRead();
+}
+
+const planSettingsFields=[
+  ["morning_at","醒来前几点排","time"],
+  ["timeout_seconds","单个模型等待上限（秒）","number",5,50],
+  ["min_block","拆块最少分钟","number",5,180],
+  ["buffer","事项之间缓冲分钟","number",0,60],
+  ["meal","每顿饭预留分钟","number",0,120],
+  ["lunch_at","午饭开始时间","time"],
+  ["dinner_at","晚饭开始时间","time"],
+  ["short_sleep_min","睡眠不足阈值（分钟）","number",180,600],
+  ["per_minute","每分钟 AI 调用上限","number",1,60],
+  ["per_day","每天 AI 调用上限","number",1,1000],
+];
+async function planSettings(){
+  const user=S.user;
+  openSheet(`<h2>每天的计划</h2><p class="sub">正在读取设置…</p>`,{type:"daily-plan-settings"});
+  const [,capabilities]=await Promise.all([planRead(),sb.functions.invoke("plan-ai",{body:{action:"capabilities"}})
+    .catch(()=>({error:true}))]);
+  if(S.user!==user||S.panel?.type!=="daily-plan-settings") return;
+  const p=S.dailyPlan?.preferences;
+  if(!p){
+    openSheet(`<h2>每天的计划</h2><p class="sub">计划设置暂时读不到。</p>${planBtn("settings","重试")}`,{type:"daily-plan-settings"});
+    return;
+  }
+  const key=userKey("dailyPlanSettingsDraft"), draft=load(key,{});
+  const data={...p,...draft};
+  const available=capabilities.data?.api_models;
+  const keys=new Set(Array.isArray(available)?available:[]);
+  openSheet(`<h2>每天的计划</h2><p class="sub">本月 API 已记录 ${Number(S.dailyPlan.tokens||0).toLocaleString("zh-CN")} token · 约 ${esc(planApiCost(S.dailyPlan.estimated_usd))}</p>
+    <form id="daily-plan-settings-form" class="stack">
+      <div class="grid2">${planSettingsFields.map(([name,label,type,min,max])=>
+        `<label><span class="fl">${label}</span><input class="f" required type="${type}" name="${name}" ${min==null?"":`min="${min}" max="${max}"`} value="${esc(type==="time"?data[name].slice(0,5):data[name])}"></label>`).join("")}</div>
+      <label class="setting-switch"><input type="checkbox" name="use_api" aria-describedby="plan-api-status" ${data.use_api?"checked":""}>急的时候用 API</label>
+      <p id="plan-api-status" class="sub" aria-live="polite"></p>
+      <label><span class="fl">API 优先模型</span><select class="f" name="model">${selectOptions(Object.entries(planApiModels)
+        .map(([id,label])=>[id,label+(keys.has(id)?"":"（未配置钥匙）")]),data.model)}</select></label>
+      <label class="setting-switch"><input type="checkbox" name="fallback_enabled" ${data.fallback_enabled!==false?"checked":""}>启用备选 API 模型</label>
+      <label class="setting-switch"><input type="checkbox" name="confirm" ${data.confirm?"checked":""}>一句话改和重排先确认</label>
+      <label class="setting-switch"><input type="checkbox" name="auto_replan" ${data.auto_replan?"checked":""}>错过或超时时自动重排</label>
+      <button type="submit" class="btn primary">保存计划设置</button>
+    </form>`,{type:"daily-plan-settings"});
+  const form=$("#daily-plan-settings-form"), toggle=$('[name="use_api"]'), hint=$("#plan-api-status");
+  const updateApiToggle=()=>{
+    const primary=$('[name="model"]').value, fallback=primary==="gpt-6.2-sol"?"claude-opus-5-5":"gpt-6.2-sol";
+    const useFallback=$('[name="fallback_enabled"]').checked;
+    toggle.disabled=!keys.has(primary)&&!(useFallback&&keys.has(fallback));
+    if(toggle.disabled&&Array.isArray(available)) toggle.checked=false;
+    hint.textContent=toggle.disabled
+      ?(!Array.isArray(available)?"暂时无法检查 API 钥匙。":!keys.size?"尚未配置 API 钥匙。":"当前主备模型都没有可用的 API 钥匙。")
+      :"关闭时，一句话改计划和聊天使用 Claude Code 会员。"+(useFallback?"备选为 "+planModelLabel(fallback)+"。":"");
+  };
+  const read=()=>Object.fromEntries([...form.querySelectorAll("[name]")].filter(el=>!el.disabled)
+    .map(el=>[el.getAttribute("name"),el.getAttribute("type")==="checkbox"?el.checked:el.value]));
+  updateApiToggle();
+  form.oninput=()=>{updateApiToggle();save(key,{...read(),use_api:toggle.checked});};
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(!beginWrite()) return;
+    try{
+      S.dailyPlan=await q(sb.rpc("web_plan",{p_action:"preferences",p_data:{...read(),...(Array.isArray(available)&&toggle.disabled?{use_api:false}:{})}}),"没能保存计划设置");
+      if(S.user!==user) return;
+      save(key,null);closeSheet();paintPlanResults();toast("计划设置已保存");
+    }catch{}finally{S.busy=false;}
+  };
+}
+
+async function planAction(action,el){
+  if(action==="open") return planOpen();
+  if(action==="timer"){S.planDuringTimer=false;return render();}
+  if(["chat-open","chat-close","mobile-replan"].includes(action)){
+    const open=action!=="chat-close";
+    save(userKey("planChatOpen"),open);
+    const panel=$(".plan-chat");if(panel) panel.dataset.open=String(open);
+    const box=$("#daily-plan-results");if(open&&box) box.scrollTop=box.scrollHeight;
+    if(action==="mobile-replan") return planSubmit("replan");
+    return;
+  }
+  if(action==="older") return planHistory(true);
+  if(action==="history-retry"){S.planHistory=null;return planHistory();}
+  if(action==="replan") return planSubmit("replan");
+  if(action==="cancel") return planCancel(el.dataset.id);
+  if(action==="retry"){
+    const pending=planRequest();
+    if(pending?.cancelled) return planCancel(pending.id);
+    if(pending) return planSubmit(pending.mode,true);
+    S.dailyPlanError=false;return planRead();
+  }
+  if(action==="settings") return planSettings();
+  if(!["apply","undo","feedback"].includes(action)||!beginWrite()) return;
+  el.disabled=true;
+  const user=S.user;
+  try{
+    const result=await q(sb.rpc("web_plan",{p_action:action,p_data:{id:el.dataset.id,index:el.dataset.v}}),"计划没有更新");
+    if(S.user!==user) return;
+    if(result.error==="changed") toast("改动之后的任务已有变化，整批撤销已停止。");
+    S.busy=false;
+    if(result.day&&S.planHistory?.day===result.day) S.planHistory.jobs=S.planHistory.jobs.map(job=>job.id===result.id?result:job);
+    if(["applied","undone"].includes(result.state)&&action!=="feedback") await refresh();
+    await planRead();paintPlanResults();
+  }catch{}finally{el.disabled=false;S.busy=false;}
+}
+
 function settingsSheet(){
   const st=S.settings||{}, key=userKey("settingsDraft"), draft=load(key,{});
   const openingKey=userKey("openingEnabled");
@@ -3059,6 +3482,7 @@ function settingsSheet(){
     <div class="grid2"><div><p class="fl">一天从几点开始</p><input class="f" type="time" id="st-start" value="${esc(draft.start??(st.day_start||"08:00").slice(0,5))}"></div>
     <div><p class="fl">几点睡觉</p><input class="f" type="time" id="st-sleep" value="${esc(draft.sleep??(st.sleep_time||"23:30").slice(0,5))}"></div></div>
     <button class="btn" id="st-save">保存作息</button>
+    <button class="btn" data-act="loop-settings">每天的计划</button>
     <button class="btn" data-act="learn-settings">学习设置</button>
     <button class="btn" data-act="ex-settings">运动设置</button>
     <button class="btn" data-act="deep-settings">深度搜索设置</button>
@@ -4655,7 +5079,8 @@ document.addEventListener("click",async ev=>{
   if(a.startsWith("routine-")) return routineAction(a,el.dataset.v);
   if(a.startsWith("project-")) return projectAction(a,el);
   if(a==="all"||a==="home"||a==="inbox"||a==="projects"||a==="routines"||a==="wishes") return changeView(a);
-  if(a==="cal"){ S.rec={}; return changeView("cal"); }
+  if(a.startsWith("loop-")) return planAction(a.slice(5),el);
+  if(a==="cal"){ S.rec={}; void planRead(); return changeView("cal"); }
   if(a.startsWith("planner-")) return plannerAction(a,el);
   if(a==="cal-area"||a==="cal-hide"){
     const f=calendarFilter();
@@ -4743,8 +5168,12 @@ function updateSearch(field,name,defaults){
   render();
   const replacement=$("#"+id);replacement.focus();replacement.setSelectionRange(pos,pos);
 }
+document.addEventListener("submit",ev=>{
+  if(ev.target.id==="daily-plan-form"){ev.preventDefault();void planSubmit("edit");}
+});
 document.addEventListener("input",ev=>{
   const field=ev.target;
+  if(field.id==="daily-plan-input"){save(planDraftStorage(),field.value);return;}
   if(exInputChange(field)) return;
   if(deepInput(field)) return;
   if(field.id==="learn-q"){
@@ -4806,6 +5235,7 @@ document.addEventListener("keydown",e=>{
     return;
   }
   if(e.key==="Escape"&&!S.busy&&!$("#sheet").hidden) closeSheet();
+  else if(e.key==="Escape"&&!desktopMedia?.matches&&$('.plan-chat[data-open="true"]')) void planAction("chat-close");
 });
 addEventListener("scroll",()=>{ if(S.loaded&&!S.session&&!S.restoring) save(userKey("scroll."+S.view),scrollY); },{passive:true});
 document.addEventListener("visibilitychange",()=>{
@@ -4818,6 +5248,13 @@ setInterval(()=>{
   if(S.panel?.type==="learning-result"&&learnFind("requests",S.panel.id)?.state==="queued") void readLearning(true);
   if(!S.session&&$("#sheet").hidden) void refresh();
 },60000);
+setInterval(()=>{
+  if(!S.user||!S.loaded||document.visibilityState!=="visible") return;
+  const active=planRequest()||planJobs().some(j=>j.state==="working");
+  if(active||(Date.now()>=(S.planPollAt||0)&&(S.view==="cal"||planJobs().some(planActive)))){
+    S.planPollAt=Date.now()+8500;void planRead();
+  }
+},1000);
 
 /* ---------- deep search ---------- */
 const DEEP_SOURCES=[
@@ -5735,6 +6172,12 @@ async function boot(){
   render();
   if(!S.loaded) return;
   if(learnIsActive(S.session)) void readLearning().then(()=>{if(S.user===user&&learnIsActive(S.session)) render();});
+  const planLink=new URLSearchParams(location.search).get("timeline");
+  if(planLink==="today"){
+    history.replaceState(null,"",location.pathname);planOpen();
+    return;
+  }
+  void planRead();
   maybeOpening();
   S.restoring=true;
   scrollTo(0,load(userKey("scroll."+S.view),0));
@@ -5786,6 +6229,7 @@ async function boot(){
     const t=panel.id?S.tasks.find(t=>t.id===panel.id):null;
     if(t||!panel.id) routineSheet(t);
   }
+  if(panel?.type==="daily-plan-settings"&&!S.session) void planSettings();
   if(panel?.type==="settings"&&!S.session) settingsSheet();
   if(panel?.type==="replan"&&panel.day===today()&&!S.session) replanSheet();
   if(panel?.type==="activity"&&!S.session){
@@ -5799,7 +6243,7 @@ sb.auth.onAuthStateChange((_e,session)=>{
   closeInterlude();
   if(!$("#sheet").hidden) closeSheet();
   const toastBox=$("#toast"); toastBox.hidden=true; toastBox.innerHTML=""; clearTimeout(tt);
-  Object.assign(S,{user:u,loaded:false,loadError:false,tasks:[],acts:[],rules:[],rulesError:false,outlines:[],outlineError:false,session:null,settings:null,rec:{},projectTime:null,activityLikes:null,progress:null,openingChecked:false,pick:0,learning:null,learningPanelRestore:null,learningRecommendation:null,deep:null,exercise:null});
+  Object.assign(S,{user:u,loaded:false,loadError:false,tasks:[],acts:[],rules:[],rulesError:false,outlines:[],outlineError:false,session:null,settings:null,rec:{},projectTime:null,activityLikes:null,progress:null,openingChecked:false,pick:0,learning:null,learningPanelRestore:null,learningRecommendation:null,deep:null,exercise:null,dailyPlan:null,planReading:null,planSending:null,planResumed:null,planCancelling:null,planHistory:null,planHistoryReading:null,planPollAt:0,dailyPlanError:false,planDuringTimer:false});
   if(u){ S.pick=load(userKey("pick"),0); S.view=load(userKey("view"),"home"); S.cal.day=load(userKey("calendarDay"),null); }
   if(u) setTimeout(boot,0); else render();
 });
