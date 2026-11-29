@@ -324,6 +324,35 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
   .deep-card [data-deep-form="request"] .deep-fields { grid-template-columns: 1fr; }
 }
 
+
+/* Exercise */
+#ex-reminder:empty{display:none}
+.ex-layout,#ex-content,.ex-form{display:grid;gap:12px;min-width:0}
+.ex-card,.ex-filters{min-width:0;background:var(--card,#fffdf7);border:1px solid var(--line);border-radius:14px;padding:14px}
+.ex-card h2{font-size:1.08rem;margin:0 0 8px}
+.ex-card h2 small,.ex-details small{font-weight:400;color:var(--muted,#655d52)}
+.ex-week{border-top:3px solid #527568}
+.ex-reminder{border-left:3px solid #527568}
+.ex-reminder .chips{margin:8px 0}
+.ex-total{font-family:var(--serif,serif);font-weight:700;font-size:1.7rem}
+.ex-total small{font-size:.9rem;font-weight:400}
+.ex-week progress{width:100%;accent-color:#527568;margin:4px 0}
+.ex-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ex-filters label:first-child,.ex-filters .setting-switch{grid-column:1/-1}
+.ex-field{display:grid;gap:4px;min-width:0}
+.ex-field span{font-size:.8rem}
+.ex-field .f{width:100%;min-width:0}
+.ex-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 0;overflow-wrap:anywhere}
+.ex-details,.ex-suggestion{border-top:1px solid var(--line);padding:8px 0;overflow-wrap:anywhere}
+.ex-details summary{cursor:pointer}
+.ex-details summary small{margin-left:4px}
+.ex-details>div{display:grid;gap:6px;padding:6px 0 0}
+.ex-sets{margin:0;padding-left:20px}
+.ex-note{white-space:pre-wrap}
+.ex-chart{display:block;width:100%;height:75px;background:#e8eee8;color:#45675b;border-radius:8px}
+.ex-days{border:1px solid var(--line);border-radius:8px;min-width:0}
+.ex-days .chip{display:inline-flex;align-items:center;gap:3px}
+@media(min-width:850px){.ex-layout{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -419,7 +448,7 @@ function dailyNote(group,offset=0){
 const PAGE_NOTES={
   home:["opening",0,0],all:["start",1,1],cal:["opening",2,2],inbox:["start",3,4],
   projects:["streak",4,3],routines:["streak",5,1],wishes:["tired",6,5],rules:["opening",7,6],
-  activities:["tired",8,3],learning:["start",5,6],deepSearch:["start",6,4],school:["start",10,1],timer:["start",9,4],settings:["opening",10,2]
+  activities:["tired",8,3],learning:["start",5,6],exercise:["start",7,2],deepSearch:["start",6,4],school:["start",10,1],timer:["start",9,4],settings:["opening",10,2]
 };
 function pageEdge(view){
   return `<div data-edge="${view}" class="page-edge">${mark((PAGE_NOTES[view][2]+3)%MARKS.length,"")}</div>`;
@@ -744,6 +773,7 @@ async function refresh(){
   try{
     await readAll();
     if(S.user!==user||S.busy) return;
+    void exRead(true);
     if(S.view==="cal"&&S.rec.day===calendarDay()&&!S.rec.loading&&!S.rec.error) {
       await loadRecord(calendarDay(),true);
     }else{
@@ -826,7 +856,7 @@ function render(swapped=false){
   if(!S.loaded){ app.innerHTML=S.loadError?`<div style="margin:auto 0;display:flex;flex-direction:column;gap:12px"><p class="note">没读到你的数据，可能是网络不稳。</p><button class="btn primary" data-act="retry">重试</button><button class="btn" data-act="logout">退出登录</button></div>`:`<p class="empty">正在读取…</p>`; return; }
   if(S.session){ app.innerHTML=timerView(); startTick(); return; }
   stopTick();
-  const views={all:allView,cal:calView,inbox:inboxView,projects:projectsView,routines:routineView,wishes:wishView,rules:rulesView,activities:activitiesView,school:schoolView,learning:learningView,deepSearch:deepSearchView};
+  const views={all:allView,cal:calView,inbox:inboxView,projects:projectsView,routines:routineView,wishes:wishView,rules:rulesView,activities:activitiesView,school:schoolView,learning:learningView,deepSearch:deepSearchView,exercise:exerciseView};
   const desktop=!!desktopMedia?.matches, view=views[S.view];
   if(desktop) app.classList.add("is-desktop");
   if(desktop){
@@ -843,6 +873,7 @@ function render(swapped=false){
   if(S.view==="school") bindSchoolView();
   if(S.view==="learning") void readLearning();
   if(S.view==="deepSearch") void readDeep();
+  void exRead();
   app.querySelectorAll("[data-learn-details]").forEach(details=>{
     details.ontoggle=()=>rememberLearnDetails(details);
   });
@@ -889,7 +920,7 @@ function homeView(swapped){
   return `
   <div class="top home-top"><div class="home-date"><span class="date">周${WD[d.getDay()]} ${d.getMonth()+1}月${d.getDate()}日</span>
     <span class="sub">${left>0?"睡前还有 "+fmtMin(left):"已经过了睡觉时间"}</span></div>
-    <span class="home-actions"><button class="iconbtn" data-act="cal" aria-label="日历">日历</button><button class="iconbtn" data-act="all" aria-label="全部任务">全部</button><button class="iconbtn school-nav" data-act="school">${SCHOOL_ICON}作业</button><button class="iconbtn" data-act="learning">学习</button><button class="iconbtn" data-act="settings" aria-label="设置">设置</button></span></div>
+    <span class="home-actions"><button class="iconbtn" data-act="cal" aria-label="日历">日历</button><button class="iconbtn" data-act="all" aria-label="全部任务">全部</button><button class="iconbtn school-nav" data-act="school">${SCHOOL_ICON}作业</button><button class="iconbtn" data-act="learning">学习</button><button class="iconbtn" data-act="ex-open">运动</button><button class="iconbtn" data-act="settings" aria-label="设置">设置</button></span></div>
   ${pageNote("home")}
   ${pick?focusCard(pick,ranked.length,swapped):`<section class="focus focus-hero hero-empty">
     ${mark(2,"paper-mark")}<span class="hero-label">现在做</span><h1 class="title hero-title">现在没什么要做的</h1>
@@ -905,6 +936,7 @@ function homeView(swapped){
     <div class="chips" role="group" aria-label="想做哪方面">${colorChips("recommendation-area",AREAS,filter.area,"不限类别")}</div>
     ${locationControl()}
   </div>
+  <div id="ex-reminder">${exReminder()}</div>
   ${nudgeCard()}
   ${missedRoutineCard()}
   ${rest.length?`<div><p class="label" style="margin:0 0 4px">今天还有 ${rest.length} 件</p><div class="list">${(showToday?rest:rest.slice(0,4)).map(t=>`
@@ -1442,6 +1474,13 @@ function weekView(){
     }).join("")}</div>`;
 }
 function eventSheet(event){
+  const plan=event&&exData()?.plans.find(p=>p.event_id===event.id);
+  if(plan){
+    openSheet(`<h2>${esc(event.title)}</h2><p class="sub">${esc(event.on_date)} · ${exTime(event.start_time)}–${exTime(event.end_time)}</p>
+      ${exBtn("calendar-open","在运动页查看")}${exBtn("cancel","取消安排",plan.id)}${actionButton("close-sheet","关闭")}`,
+      {type:"event",id:event.id,event});
+    return;
+  }
   const defaultDate=calendarDay(), key=userKey("eventDraft."+(event?.id||"new"));
   const draft=load(key,{title:event?.title||"",area:event?.area||"生活",start:event?.start_time?.slice(0,5)||"09:00",
     end:event?.end_time?.slice(0,5)||"10:00",mode:event&&!event.on_date?"weekly":"once",day:event?.on_date||event?.valid_from||defaultDate,
@@ -3021,6 +3060,7 @@ function settingsSheet(){
     <div><p class="fl">几点睡觉</p><input class="f" type="time" id="st-sleep" value="${esc(draft.sleep??(st.sleep_time||"23:30").slice(0,5))}"></div></div>
     <button class="btn" id="st-save">保存作息</button>
     <button class="btn" data-act="learn-settings">学习设置</button>
+    <button class="btn" data-act="ex-settings">运动设置</button>
     <button class="btn" data-act="deep-settings">深度搜索设置</button>
     <button class="btn" data-act="show-rules">规则本和记事本</button>
     <button class="btn" data-act="show-activities">活动卡</button>
@@ -4606,6 +4646,7 @@ document.addEventListener("click",async ev=>{
   if(a==="task-import") return taskImportSheet();
   if(a==="school") return changeView("school");
   if(a==="learning") return changeView("learning");
+  if(a.startsWith("ex-")) return exAction(a.slice(3),el);
   if(a.startsWith("deep-")) return deepAction(a.slice(5),el);
   if(a.startsWith("learn-")) return learnAction(a.slice(6),el);
   if(a.startsWith("school-")) return schoolAction(a,el);
@@ -4677,6 +4718,7 @@ document.addEventListener("click",async ev=>{
     }catch(e){}finally{ S.busy=false; } return; }
 });
 document.addEventListener("submit",async ev=>{
+  if(ev.target.dataset.exForm){ev.preventDefault();return exSubmit(ev.target);}
   if(ev.target.dataset.deepForm){ev.preventDefault();return deepSubmit(ev.target);}
   if(ev.target.dataset.learnForm){ev.preventDefault();return learnSubmit(ev.target);}
   if(ev.target.id==="rule-notes-form"){ev.preventDefault();return saveRuleNotes(ev.target);}
@@ -4703,6 +4745,7 @@ function updateSearch(field,name,defaults){
 }
 document.addEventListener("input",ev=>{
   const field=ev.target;
+  if(exInputChange(field)) return;
   if(deepInput(field)) return;
   if(field.id==="learn-q"){
     learnSave({q:field.value});const pos=field.selectionStart;
@@ -4726,6 +4769,7 @@ document.addEventListener("input",ev=>{
 });
 document.addEventListener("change",async ev=>{
   const field=ev.target;
+  if(exInputChange(field,true)) return;
   if(deepInput(field)) return;
   if(field.id==="learn-course-file"){
     const file=field.files?.[0];
@@ -5189,6 +5233,497 @@ async function deepAction(action,el){
   }
 }
 
+/* ---------- exercise ---------- */
+const EX_KINDS={strength:"力量",cardio:"有氧",sport:"球类 / 其他"};
+const EX_BODY={full:"全身",upper:"上肢",lower:"下肢",push:"推",pull:"拉",core:"核心"};
+const EX_DEFAULTS={goal_minutes:240,strength_days:[1,3,5],cardio_days:[2,6],unit:"kg",increment:2.5,reminders:true,slot_minutes:45};
+const EX_FILTER={q:"",kind:"",status:"",sort:"recent",hide:true};
+const exTz=()=>Intl.DateTimeFormat().resolvedOptions().timeZone||"America/Toronto";
+const exKey=key=>userKey("exercise."+key);
+const exFilter=()=>({...EX_FILTER,...load(exKey("filter"),{})});
+const exPrefs=()=>({...EX_DEFAULTS,...S.exercise?.data?.prefs});
+const exData=()=>S.exercise?.data;
+const exBtn=(act,label,id="",value="",cls="small")=>
+  `<button class="btn ${cls}" type="button" data-act="ex-${act}" data-id="${esc(id)}" data-v="${esc(value)}">${esc(label)}</button>`;
+const exRpc=(action,data={})=>sb.rpc("web_exercise",{p_action:action,p_data:data,p_tz:exTz()});
+const exError=error=>({
+  "Exercise time unavailable":"这个时间已被占用或已过去，请选另一个。",
+  "Allow 48 hours between workouts for the same muscle group":"同一部位需要间隔 48 小时。可以换时间或训练部位。",
+  "Workout unavailable":"这条训练已隐藏或已移除，请重新选择。"
+})[error?.message]||(error?.code==="23505"?"已有同名动作，请选用已有动作。":"暂时无法保存，可以重试。");
+const exSelect=(name,values,current,extra="")=>`<select class="f" name="${name}" ${extra}>${Object.entries(values).map(([v,label])=>
+  `<option value="${esc(v)}" ${String(current)===v?"selected":""}>${esc(label)}</option>`).join("")}</select>`;
+const exField=(label,input)=>`<label class="ex-field"><span>${label}</span>${input}</label>`;
+const exInput=(name,value,attrs="")=>`<input class="f" name="${name}" value="${esc(value)}" ${attrs}>`;
+const exArea=(name,value)=>`<textarea class="f" name="${name}" maxlength="1000" rows="3">${esc(value)}</textarea>`;
+const exNumber=(v,min,max,whole=false)=>v!==""&&v!=null&&Number.isFinite(+v)&&+v>=min&&+v<=max&&(!whole||Number.isInteger(+v));
+const exTime=value=>String(value||"").slice(0,5);
+const exShortDay=value=>value===today()?"今天":value===addDays(today(),1)?"明天":value.slice(5).replace("-","/");
+const exSlotLabel=s=>`${exShortDay(s.day)} ${exTime(s.start)} · ${s.minutes} 分钟`;
+const exKg=(v,unit)=>unit==="lb"?v/2.2046226218:+v;
+const exWeight=(v,unit)=>+(+v*(unit==="lb"?2.2046226218:1)).toFixed(2);
+const exPace=w=>w.duration_seconds>0&&w.distance_m>0?w.duration_seconds*1000/w.distance_m:null;
+const exPaceLabel=seconds=>`${Math.floor(Math.round(seconds)/60)}:${pad(Math.round(seconds)%60)} /公里`;
+const exLocalInput=(value=new Date())=>`${ymd(value)}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+
+async function exRead(force=false){
+  const user=S.user;
+  if(!user||!S.loaded) return;
+  if(S.exercise?.pending){
+    await S.exercise.pending;
+    if(!force||S.user!==user) return;
+    return exRead(true);
+  }
+  if(!force&&(exData()||S.exercise?.error)) return;
+  const before=S.exercise;
+  const request=(async()=>{
+    try{
+      const [summary,prefs,movements,plans,workouts,sets,requests,events]=await Promise.all([
+        Promise.resolve(exRpc("summary")).then(r=>{if(r.error) throw r.error;return r.data;}),
+        Promise.resolve(sb.from("exercise_preferences").select("*").maybeSingle()).then(r=>{if(r.error) throw r.error;return r.data;}),
+        readWebPages(()=>sb.from("exercise_movements").select("*").order("name").order("id")),
+        readWebPages(()=>sb.from("exercise_plans").select("*").order("day").order("start_time").order("id")),
+        readWebPages(()=>sb.from("exercise_workouts").select("*").order("started_at",{ascending:false}).order("id")),
+        readWebPages(()=>sb.from("exercise_sets").select("*").order("recorded_at",{ascending:false}).order("id")),
+        readWebPages(()=>sb.from("exercise_requests").select("id,kind,created_at,result,feedback").order("created_at",{ascending:false}).order("id")),
+        readWebPages(()=>sb.from("events").select("id,on_date,start_time,end_time,archived").order("id"))
+      ]);
+      if(S.user===user) S.exercise={data:{summary,prefs,movements,plans,workouts,sets,requests,events}};
+    }catch(e){if(S.user===user) S.exercise={data:before?.data,error:true};}
+  })();
+  S.exercise={...before,pending:request};
+  await request;
+  if(S.user!==user||S.session) return;
+  const reminder=$("#ex-reminder");if(reminder) reminder.innerHTML=exReminder();
+  const content=$("#ex-content");
+  if(content){
+    content.querySelectorAll("[data-learn-details]").forEach(rememberLearnDetails);
+    content.innerHTML=exContent();
+    exBindDetails(content);
+  }
+}
+function exReminder(){
+  const data=exData(), s=data?.summary;
+  if(!s?.reminder||s.today!==today()) return "";
+  const slots=s.slots.slice(0,3);
+  return `<section class="ex-card ex-reminder"><h2>最近运动少，找个时间动一动</h2>
+    <p class="sub">本周 ${fmtMin(Math.floor(s.week_seconds/60))} / ${fmtMin(s.goal_minutes)}</p>
+    ${slots.length?`<div class="chips">${slots.map((slot,i)=>exBtn("home-book",exSlotLabel(slot),"",i)).join("")}</div>`:
+      '<p class="sub">未来七天暂无符合条件的空档。</p>'}
+    ${exBtn("open","查看运动计划")}</section>`;
+}
+function exerciseView(){
+  const f=exFilter();
+  return `${detailNav("运动","home")}
+    <div class="chips">${exBtn("set","快速记一组","","","primary")}${exBtn("workout","记训练")}${exBtn("book","安排运动")}${exBtn("settings","运动设置")}</div>
+    <div class="ex-filters" aria-label="运动筛选">
+      ${exField("搜索运动",exInput("q",f.q,'id="ex-q" type="search" placeholder="动作、训练或备注"'))}
+      ${exField("类型",exSelect("kind",{"":"全部类型",...EX_KINDS},f.kind,"data-ex-filter"))}
+      ${exField("状态",exSelect("status",{"":"全部状态",planned:"已安排",done:"已完成",missed:"已过期",cancelled:"已取消",archived:"已隐藏"},f.status,"data-ex-filter"))}
+      ${exField("排序",exSelect("sort",{recent:"最近优先",oldest:"最早优先"},f.sort,"data-ex-filter"))}
+      <label class="setting-switch"><input name="hide" type="checkbox" data-ex-filter ${f.hide?"checked":""}>隐藏已完成和过期计划</label>
+    </div>
+    <div id="ex-content">${exContent()}</div>`;
+}
+function exBindDetails(root){
+  root.querySelectorAll("[data-learn-details]").forEach(el=>{el.ontoggle=()=>rememberLearnDetails(el);});
+}
+function exPlanRows(data){
+  const used=new Set();
+  return data.plans.map(plan=>{
+    const event=data.events.find(e=>e.id===plan.event_id);
+    const day=event?.on_date||plan.day,start=exTime(event?.start_time||plan.start_time);
+    const at=Date.parse(day+"T"+start);
+    const matches=data.workouts.find(w=>!w.archived&&w.plan_id===plan.id);
+    const inferred=!matches&&data.workouts.find(w=>!w.archived&&!w.plan_id&&!used.has(w.id)&&w.kind===plan.kind&&
+      Math.abs(Date.parse(w.started_at)-at)<=Math.max(plan.minutes,90)*60000);
+    if(inferred) used.add(inferred.id);
+    const workout=matches||inferred;
+    const state=!event||event.archived?"cancelled":workout?"done":at<Date.now()?"missed":"planned";
+    return {...plan,day,start,state,workout};
+  });
+}
+function exContent(){
+  const data=exData();
+  if(!data) return S.exercise?.error?`<p class="empty">没读到运动数据。${exBtn("retry","重试")}</p>`:'<p class="empty">正在读取运动数据…</p>';
+  const {summary:s,workouts,movements}=data, f=exFilter(), prefs=exPrefs();
+  const needle=f.q.trim().toLowerCase(), hits=(...fields)=>fields.some(t=>String(t??"").toLowerCase().includes(needle));
+  const planRows=exPlanRows(data), week=planRows.filter(p=>p.day>=s.monday&&p.day<addDays(s.monday,7));
+  const planShown=week.filter(p=>(!f.kind||f.kind===p.kind)&&hits(p.title,EX_BODY[p.body])&&
+    (f.status?f.status===p.state:!f.hide||p.state==="planned"));
+  if(f.sort==="recent") planShown.reverse();
+  const visible=workouts.filter(w=>(f.status==="archived"?w.archived:!w.archived)&&
+    (!f.status||["done","archived"].includes(f.status))&&(!f.kind||f.kind===w.kind)&&
+    hits(w.title,w.note,movements.find(m=>m.id===w.movement_id)?.name,
+      ...data.sets.filter(a=>a.workout_id===w.id).map(a=>movements.find(m=>m.id===a.movement_id)?.name)));
+  if(f.sort==="oldest") visible.reverse();
+  const planName={planned:"已安排",done:"已完成",missed:"已过期",cancelled:"已取消"};
+  const done=week.filter(p=>p.state==="done").length, active=week.filter(p=>p.state!=="cancelled").length;
+  const percent=Math.min(100,Math.floor(s.week_seconds/60/s.goal_minutes*100));
+  return `${S.exercise.error?`<p class="warnbox">刷新失败，正在显示上次的数据。${exBtn("retry","重试")}</p>`:""}
+    <div class="ex-layout">
+    <section class="ex-card ex-week"><h2>本周运动</h2><div class="ex-total">${fmtMin(Math.floor(s.week_seconds/60))} <small>/ ${fmtMin(s.goal_minutes)}</small></div>
+      <progress value="${percent}" max="100" aria-label="本周时长目标"></progress>
+      <p class="sub">${done} / ${active} 个安排已完成 · 显示 ${planShown.length} 个</p>
+      <div class="list">${planShown.length?planShown.map(p=>`<div class="ex-row"><div><strong>${esc(p.title)}</strong>
+        <div class="sub">${exShortDay(p.day)} ${esc(p.start)} · ${p.minutes} 分钟 · ${planName[p.state]}${p.intensity==="easy"?" · 轻量":""}</div></div>
+        ${p.state==="planned"||p.state==="missed"?`<div class="chips">${exBtn("workout","记完成",p.id,"plan")}${p.state==="planned"?exBtn("cancel","取消",p.id):""}</div>`:""}</div>`).join(""):
+        `<p class="empty">${week.length?"当前筛选下没有安排。":"本周还没有安排。"}</p>`}</div></section>
+    <section class="ex-card"><h2>强度与排程</h2>
+      <div class="chips">${["intensity","schedule"].map(k=>data.requests.some(r=>r.kind===k&&!r.result)?
+        `<button class="btn small" type="button" disabled>${k==="intensity"?"强度建议排队中":"训练计划排队中"}</button>`:
+        exBtn("request",k==="intensity"?"今天练多强":"规划未来训练",k)).join("")}</div>
+      ${exSuggestions(data)}</section>
+    <section class="ex-card"><h2>训练记录 <small>${visible.length}</small></h2>
+      ${visible.length?visible.map(w=>{
+        const sets=data.sets.filter(a=>a.workout_id===w.id), pace=exPace(w);
+        const info=[EX_KINDS[w.kind],w.source==="healthkit"?"HealthKit":null,w.duration_seconds?fmtMin(Math.round(w.duration_seconds/60)):null,
+          w.distance_m!=null?`${+(w.distance_m/1000).toFixed(2)} 公里`:null,pace?exPaceLabel(pace):null,
+          w.heart_rate?`${Math.round(w.heart_rate)} bpm`:null,w.intensity?`强度 ${w.intensity}/10`:null,sets.length?`${sets.length} 组`:null].filter(Boolean).join(" · ");
+        return exDetails("workout."+w.id,`${esc(w.title)} <small>${esc(ymd(new Date(w.started_at)))}</small>`,
+          `<p class="sub">${esc(info)}</p>${w.note?`<p class="ex-note">${esc(w.note)}</p>`:""}
+          ${sets.length?`<ul class="ex-sets">${sets.map(a=>`<li>${esc(movements.find(m=>m.id===a.movement_id)?.name)} ·
+            ${a.reps} 次 · ${exWeight(a.weight_kg,prefs.unit)} ${prefs.unit} · RPE ${a.rpe}${a.complete?"":" · 未完成"}</li>`).join("")}</ul>`:""}
+          <div class="chips">${!w.archived&&w.kind==="strength"?exBtn("set","补一组",w.id):""}
+          ${!w.archived?exBtn("workout","补充记录",w.id,"edit"):""}${exBtn("archive",w.archived?"恢复":"隐藏",w.id)}</div>`);
+      }).join(""):`<p class="empty">${workouts.length?"当前筛选下没有训练记录。":"训练同步后会出现在这里，也可以手动记一笔。"}</p>`}</section>
+    <section class="ex-card"><div class="learn-toolbar"><h2>动作库与进步</h2>${exBtn("movement","添加动作")}</div>
+      ${exMovements(data,f,hits)}</section></div>`;
+}
+function exDetails(key,label,body){
+  return `<details class="ex-details" data-learn-details="exercise.${esc(key)}" ${load(userKey("learn-open.exercise."+key),false)?"open":""}>
+    <summary>${label}</summary><div>${body}</div></details>`;
+}
+function exSuggestions(data){
+  const latest=["intensity","schedule"].map(kind=>data.requests.find(r=>r.kind===kind&&r.result)).filter(Boolean);
+  if(!latest.length) return '<p class="sub">建议生成后会保存在这里。</p>';
+  return latest.map(r=>`<div class="ex-suggestion"><strong>${r.kind==="schedule"?"排程建议":"今天的强度"} · ${r.result.intensity==="easy"?"轻量":"常规"}</strong>
+    <p class="sub">${esc(r.result.reason)} · ${esc(ymd(new Date(r.created_at)))}</p>
+    ${r.result.sessions.map((s,i)=>{
+      const id=s.booking_id??load(exKey("booking.ai."+r.id+"."+i),null);
+      const existing=data.plans.find(p=>p.id===id), scheduled=existing&&data.events.some(e=>e.id===existing.event_id&&!e.archived);
+      return `<div class="ex-row"><div>${esc(s.title)}<div class="sub">${exSlotLabel(s)}</div></div>
+        ${scheduled?'<span class="sub">已排入日历</span>':existing||s.day<today()?'<span class="sub">需重新规划</span>':exBtn("ai-book","排进日程",r.id,i)}</div>`;
+    }).join("")}
+    <div class="chips">${exUnbooked(r,data).length>1?exBtn("ai-batch","排入剩余训练",r.id):""}
+    ${exBtn("feedback",r.feedback?"更新反馈":"这次不对",r.id)}</div></div>`).join("");
+}
+function exUnbooked(request,data){
+  return (request?.result?.sessions??[]).filter(s=>s.booking_id&&!data.plans.some(p=>p.id===s.booking_id)&&
+    Date.parse(s.day+"T"+exTime(s.start))>Date.now());
+}
+function exMovements(data,f,hits){
+  const unit=exPrefs().unit;
+  const rows=data.movements.filter(m=>(f.status==="archived"?m.archived:!m.archived)&&(!f.kind||m.kind===f.kind)&&hits(m.name,EX_BODY[m.body]));
+  return `<p class="sub">${rows.length} 个动作</p>`+(rows.length?rows.map(m=>{
+    const visible=new Set(data.workouts.filter(w=>!w.archived).map(w=>w.id));
+    const strength=m.kind==="strength";
+    const grouped=new Map();
+    if(strength) for(const a of data.sets.filter(a=>a.movement_id===m.id&&a.complete&&visible.has(a.workout_id))){
+      const value=+a.weight_kg, previous=grouped.get(a.workout_id);
+      if(!previous||value>previous.value) grouped.set(a.workout_id,{value,at:a.recorded_at});
+    }
+    const points=(strength?[...grouped.values()]:data.workouts.filter(w=>!w.archived&&w.movement_id===m.id&&exPace(w))
+      .map(w=>({value:exPace(w),at:w.started_at}))).sort((a,b)=>a.at.localeCompare(b.at));
+    const best=points.reduce((record,p)=>!record||(strength?p.value>record.value:p.value<record.value)?p:record,null);
+    const text=value=>strength?`${exWeight(value,unit)} ${unit}`:exPaceLabel(value);
+    return exDetails("movement."+m.id,`${esc(m.name)} <small>${esc(EX_BODY[m.body]||EX_KINDS[m.kind])}</small>`,
+      `${best?`<p class="note">个人纪录 · ${esc(text(best.value))} · ${ymd(new Date(best.at))}</p>${exChart(points.slice(-15),text,!strength,m.id)}`:
+        '<p class="sub">有完成记录后会显示个人纪录和进步曲线。</p>'}
+      <div class="chips">${!m.archived&&strength?exBtn("set","记一组","",m.id):""}
+        ${exBtn("movement","编辑",m.id)}${exBtn("movement-archive",m.archived?"恢复":"隐藏",m.id)}</div>`);
+  }).join(""):'<p class="empty">当前筛选下没有动作。</p>');
+}
+function exChart(points,label,invert,id){
+  const low=Math.min(...points.map(p=>p.value)), high=Math.max(...points.map(p=>p.value));
+  const coords=points.map((p,i)=>[points.length===1?50:5+90*i/(points.length-1),
+    50+(invert?1:-1)*(high===low?0:80*((p.value-low)/(high-low)-0.5))]);
+  return `<svg class="ex-chart" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+    <polyline points="${coords.map(c=>c.join(",")).join(" ")}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    ${coords.map(([x,y])=>`<rect x="${x-0.7}" y="${y-1.1}" width="1.4" height="2.2" fill="currentColor"/>`).join("")}</svg>
+    <details data-learn-details="exercise.chart.${esc(id)}" ${load(userKey("learn-open.exercise.chart."+id),false)?"open":""}><summary>最近 ${points.length} 次数据</summary><ol class="ex-sets">${points.map(p=>
+      `<li>${ymd(new Date(p.at))} · ${esc(label(p.value))}</li>`).join("")}</ol></details>`;
+}
+function exRecent(movementId,workoutId){
+  const data=exData(), rows=data.sets.filter(a=>a.movement_id===movementId&&
+    data.workouts.some(w=>w.id===a.workout_id&&!w.archived));
+  const last=rows[0], prior=rows.find(a=>a.workout_id!==workoutId);
+  const session=prior?rows.filter(a=>a.workout_id===prior.workout_id):[];
+  const increase=prior&&session.length>=prior.goal_sets&&session.every(a=>a.complete&&+a.rpe<=8);
+  return {last,increase,prior};
+}
+function exSheet(mode,id="",value="",patch={}){
+  const data=exData(), prefs=exPrefs();
+  if(!data){toast(S.exercise?.error?"没读到运动数据，请稍后重试。":"运动数据仍在读取。");return;}
+  const key=exKey(`draft.${mode}.${id}.${value}`), d={...load(key,{}),...patch};
+  const movements=data?.movements||[], plan=mode==="workout"&&value==="plan"?exPlanRows(data).find(p=>p.id===id):null;
+  let title, body;
+  if(mode==="settings"){
+    title="运动设置";
+    const days=(kind,label)=>`<fieldset class="ex-days"><legend>${label}</legend><div class="chips">${["一","二","三","四","五","六","日"].map((day,i)=>
+      `<label class="chip"><input type="checkbox" name="${kind}_${i+1}" ${(d[kind+"_"+(i+1)]??prefs[kind+"_days"].includes(i+1))?"checked":""}>周${day}</label>`).join("")}</div></fieldset>`;
+    body=`${exField("每周目标（分钟）",exInput("goal_minutes",d.goal_minutes??prefs.goal_minutes,'type="number" min="15" max="2400" required'))}
+      ${days("strength","力量训练日")}${days("cardio","有氧训练日")}
+      ${exField("重量单位",exSelect("unit",{kg:"kg",lb:"lb"},d.unit??prefs.unit))}
+      ${exField("最小加重档位（按当前单位）",exInput("increment",d.increment??prefs.increment,'type="number" min="0.1" max="50" step="0.1" required'))}
+      ${exField("建议训练时长（分钟）",exInput("slot_minutes",d.slot_minutes??prefs.slot_minutes,'type="number" min="15" max="180" required'))}
+      <label class="setting-switch"><input name="reminders" type="checkbox" ${(d.reminders??prefs.reminders)?"checked":""}>运动太少时提醒我</label>`;
+  }else if(mode==="movement"){
+    const m=movements.find(m=>m.id===id), kind=d.kind??m?.kind??"strength";
+    title=id?"编辑动作":"添加动作";
+    body=`${exField("名称",exInput("name",d.name??m?.name,'required maxlength="80"'))}
+      ${exField("类型",exSelect("kind",EX_KINDS,kind,id?"disabled":"data-ex-redraw"))}
+      ${kind==="strength"?exField("部位",exSelect("body",EX_BODY,d.body??m?.body??"full")):""}`;
+  }else if(mode==="set"){
+    const available=movements.filter(m=>m.kind==="strength"&&!m.archived);
+    if(!available.length){
+      openSheet(`<h2>快速记一组</h2><p class="sub">先在动作库添加一个力量动作。</p>${exBtn("movement","添加动作")}${actionButton("close-sheet","关闭")}`,{type:"exercise",mode,id,value});return;
+    }
+    const preferred=load(exKey("lastWorkout"),"");
+    const workouts=data.workouts.filter(w=>!w.archived&&w.kind==="strength"&&
+      (w.id===id||w.id===d.workout_id||Date.now()-Date.parse(w.started_at)<7*864e5));
+    const workId=d.workout_id??(workouts.some(w=>w.id===id)?id:workouts.some(w=>w.id===preferred&&ymd(new Date(w.started_at))===today())?preferred:"");
+    const moveId=d.movement_id??value;
+    const move=available.find(m=>m.id===moveId)??available[0];
+    const {last,prior,increase}=exRecent(move.id,workId);
+    const lastWeight=last?exWeight(last.weight_kg,prefs.unit):"";
+    const suggested=increase?+(exWeight(prior.weight_kg,prefs.unit)+Number(prefs.increment)).toFixed(2):null;
+    title="快速记一组";
+    body=`${exField("训练",exSelect("workout_id",{"":"新建力量训练",...Object.fromEntries(workouts.map(w=>[w.id,`${w.title} · ${exLocalInput(new Date(w.started_at)).replace("T"," ")}`]))},workId,"data-ex-redraw"))}
+      ${exField("动作",exSelect("movement_id",Object.fromEntries(available.map(m=>[m.id,m.name])),move.id,"data-ex-redraw"))}
+      ${last?`<p class="sub">上一组 ${last.reps} 次 · ${lastWeight} ${prefs.unit} · RPE ${last.rpe}</p>`:""}
+      ${increase?`<p class="note">上次完成目标组数且各组 RPE ≤ 8，建议 ${suggested} ${prefs.unit}。</p>`:last?'<p class="sub">本次沿用上一次重量。</p>':""}
+      <div class="grid2">${exField("次数",exInput("reps",d.reps??last?.reps??8,'type="number" min="1" max="1000" required'))}
+      ${exField("重量（"+prefs.unit+"）",exInput("weight",d.weight??lastWeight,'type="number" min="0" max="'+exWeight(2000,prefs.unit)+'" step="0.01" required'))}
+      ${exField("RPE（1–10）",exInput("rpe",d.rpe??last?.rpe??7,'type="number" min="1" max="10" step="0.1" required'))}
+      ${exField("本动作目标组数",exInput("goal_sets",d.goal_sets??last?.goal_sets??3,'type="number" min="1" max="100" required'))}</div>
+      <label class="setting-switch"><input type="checkbox" name="complete" ${(d.complete??true)?"checked":""}>完成这一组</label>`;
+  }else if(mode==="workout"){
+    const w=value==="edit"?data.workouts.find(w=>w.id===id):null;
+    if((value==="edit"&&!w)||(value==="plan"&&!plan)) return;
+    const kind=w?.kind??plan?.kind??d.kind??"cardio";
+    const moveOptions={"":"不关联动作",...Object.fromEntries(movements.filter(m=>m.kind===kind&&(!m.archived||m.id===w?.movement_id)).map(m=>[m.id,m.name]))};
+    title=w?"补充训练记录":plan?"记录完成":"记训练";
+    body=`${w||plan?`<p class="note">${esc(w?.title??plan.title)}</p>`:`
+      ${exField("类型",exSelect("kind",EX_KINDS,kind,"data-ex-redraw"))}
+      ${exField("名称",exInput("title",d.title??"", 'maxlength="80" required'))}
+`}${!w?exField("实际开始时间",exInput("started",d.started??exLocalInput(),'type="datetime-local" required')):""}
+      ${kind==="strength"?exField("训练部位",exSelect("body",{"":"未指定",...EX_BODY},d.body??w?.body??plan?.body??"")):
+        exField("动作",exSelect("movement_id",moveOptions,d.movement_id??w?.movement_id??""))}
+      ${exField("训练时长（分钟）",exInput("duration",d.duration??(w?.duration_seconds?w.duration_seconds/60:plan?.minutes??""),'type="number" min="0.1" max="10080" step="any" '+(w?"":"required")))}
+      ${kind==="cardio"?`<div class="grid2">${exField("距离（公里）",exInput("distance",d.distance??(w?.distance_m!=null?w.distance_m/1000:""),'type="number" min="0" max="10000" step="0.001"'))}
+        ${exField("平均心率（bpm）",exInput("heart",d.heart??w?.heart_rate??"",'type="number" min="20" max="300"'))}</div>`:""}
+      ${exField("感受强度（1–10，可选）",exInput("intensity",d.intensity??w?.intensity,'type="number" min="1" max="10"'))}
+      ${exField("备注",exArea("note",d.note??w?.note))}
+      ${w&&!w.plan_id?exField("关联安排",exSelect("plan_id",{"":"不关联",...Object.fromEntries(exPlanRows(data)
+        .filter(p=>p.kind===kind&&p.state!=="cancelled").map(p=>[p.id,exShortDay(p.day)+" "+p.title]))},d.plan_id??"")):""}`;
+  }else if(mode==="book"){
+    const slots=data.summary.slots, kind=d.kind??"cardio";
+    title="安排运动";
+    body=slots.length?`${exField("训练类型",exSelect("kind",EX_KINDS,kind,"data-ex-redraw"))}
+      ${kind==="strength"?exField("训练部位",exSelect("body",EX_BODY,d.body??"full")):""}
+      ${exField("训练内容",exInput("title",d.title,"placeholder=\"例如轻松跑\" maxlength=\"80\""))}
+      ${exField("空档",exSelect("slot",Object.fromEntries(slots.map(s=>[s.day+" "+s.start,exSlotLabel(s)])),d.slot??slots[0].day+" "+slots[0].start))}`:
+      '<p class="empty">未来七天暂无空档。可缩短运动设置中的建议时长后重试。</p>';
+  }else if(mode==="feedback"){
+    title="这次不对";
+    body=exField("哪里不合适（可选）",exArea("note",d.note??data.requests.find(r=>r.id===id)?.feedback??""));
+  }
+  if(!title) return;
+  openSheet(`<form class="ex-form" data-ex-form="${mode}" data-id="${esc(id)}" data-v="${esc(value)}">
+    <h2>${title}</h2>${body}<p class="err" role="alert"></p>
+    ${mode!=="book"||data.summary.slots.length?'<button type="submit" class="btn primary">保存</button>':""}
+    ${actionButton("close-sheet","关闭")}</form>`,{type:"exercise",mode,id,value});
+}
+function exFormValues(form){
+  return Object.fromEntries([...form.querySelectorAll("[name]")].map(el=>[el.getAttribute("name"),el.getAttribute("type")==="checkbox"?el.checked:el.value]));
+}
+function exInputChange(field,redraw=false){
+  if(!field) return false;
+  const form=field.closest("[data-ex-form]");
+  const name=field.getAttribute?.("name");
+  if(form&&name){
+    const {exForm:mode,id,v}=form.dataset;
+    const key=exKey(`draft.${mode}.${id}.${v}`);
+    const d={...load(key,{}),...exFormValues(form)};
+    if(redraw&&field.getAttribute("data-ex-redraw")!==null){
+      if(mode==="set"&&name==="movement_id"){
+        for(const name of ["reps","weight","rpe","goal_sets","complete"]) delete d[name];
+      }
+      save(key,d);exSheet(mode,id,v);return true;
+    }
+    save(key,d);
+    return true;
+  }
+  if(field.id==="ex-q"||field.getAttribute?.("data-ex-filter")!=null){
+    save(exKey("filter"),{...exFilter(),[name]:field.getAttribute("type")==="checkbox"?field.checked:field.value});
+    const content=$("#ex-content");
+    if(content){
+      content.querySelectorAll("[data-learn-details]").forEach(rememberLearnDetails);
+      content.innerHTML=exContent();exBindDetails(content);
+    }
+    return true;
+  }
+  return false;
+}
+function exStable(key){
+  const stored=load(key,null);
+  if(stored) return stored;
+  const id=crypto.randomUUID();save(key,id);return id;
+}
+async function exWrite(operation,{form=null,close=false,success="已保存"}={}){
+  if(!beginWrite()) return;
+  const user=S.user, button=form?.querySelector('[type="submit"]'), error=form?.querySelector(".err");
+  if(button) button.disabled=true;
+  if(error) error.textContent="";
+  try{
+    const result=await operation();
+    if(result?.error) throw result.error;
+    if(S.user!==user) return;
+    if(close) closeSheet();
+    toast(success);
+    await exRead(true);
+    if(S.view==="cal"&&["已取消安排","已排进日程"].includes(success)) await loadRecord(calendarDay(),true);
+  }catch(e){
+    if(S.user===user){
+      if(error?.isConnected) error.textContent=exError(e);
+      else toast(exError(e));
+      if(!form&&exData()) await exRead(true);
+    }
+  }finally{
+    if(button) button.disabled=false;
+    S.busy=false;
+  }
+}
+async function exSubmit(form){
+  if(S.busy) return;
+  const {exForm:mode,id,v}=form.dataset, d=exFormValues(form);
+  const key=exKey(`draft.${mode}.${id}.${v}`);
+  const pending=exKey(`write.${mode}.${id}.${v}`);
+  const saved=load(pending,null);
+  const requestId=saved?.id??crypto.randomUUID();
+  const data=exData(), prefs=exPrefs(), uid=S.user.id;
+  const fail=message=>{form.querySelector(".err").textContent=message;};
+  let action,payload,write;
+  let personalRecord=false;
+  if(mode==="settings"){
+    if(!exNumber(d.goal_minutes,15,2400,true)||!exNumber(d.increment,.1,50)||!exNumber(d.slot_minutes,15,180,true)) return fail("请核对设置中的数字。");
+    const days=kind=>[1,2,3,4,5,6,7].filter(i=>d[kind+"_"+i]);
+    write=()=>sb.from("exercise_preferences").upsert({user_id:uid,goal_minutes:+d.goal_minutes,
+      strength_days:days("strength"),cardio_days:days("cardio"),unit:d.unit,increment:+d.increment,reminders:d.reminders,slot_minutes:+d.slot_minutes},
+      {onConflict:"user_id"});
+  }else if(mode==="movement"){
+    if(!d.name?.trim()) return fail("请填写动作名称。");
+    const kind=data.movements.find(m=>m.id===id)?.kind??d.kind;
+    write=()=>sb.from("exercise_movements").upsert({user_id:uid,id:id||requestId,kind,name:d.name.trim(),body:kind==="strength"?d.body:null},
+      {onConflict:"user_id,id"});
+  }else if(mode==="set"){
+    const weight=exKg(d.weight,prefs.unit);
+    if(!exNumber(d.reps,1,1000,true)||!exNumber(d.weight,0,exWeight(2000,prefs.unit))||weight>2000.01||
+      !exNumber(d.rpe,1,10)||!exNumber(d.goal_sets,1,100,true)) return fail("请核对次数、重量、RPE 和目标组数。");
+    const old=data.sets.filter(a=>a.movement_id===d.movement_id&&a.complete&&
+      data.workouts.some(w=>w.id===a.workout_id&&!w.archived));
+    personalRecord=d.complete&&old.length>0&&old.every(a=>weight>Number(a.weight_kg)+0.00001);
+    action="set";
+    payload={id:requestId,workout_id:d.workout_id||requestId,new_workout:!d.workout_id,movement_id:d.movement_id,
+      reps:+d.reps,weight_kg:Math.min(weight,2000),rpe:+d.rpe,goal_sets:+d.goal_sets,complete:d.complete,
+      started_at:saved?.payload?.started_at??new Date().toISOString()};
+  }else if(mode==="workout"){
+    if(d.duration!==""&&!exNumber(d.duration,.1,10080)||d.intensity!==""&&!exNumber(d.intensity,1,10,true)) return fail("请核对时长和感受强度。");
+    const w=v==="edit"?data.workouts.find(w=>w.id===id):null;
+    const plan=v==="plan"?exPlanRows(data).find(p=>p.id===id):null;
+    const duration=d.duration?Math.round(+d.duration*60):null, intensity=d.intensity?+d.intensity:null;
+    if(d.distance&&!exNumber(d.distance,0,10000)||d.heart&&!exNumber(d.heart,20,300)) return fail("请核对距离和平均心率。");
+    if(w){
+      const changes={duration_seconds:duration,intensity,note:d.note};
+      if(d.distance!==undefined) changes.distance_m=d.distance?Math.round(+d.distance*1000):null;
+      if(d.heart!==undefined) changes.heart_rate=d.heart?+d.heart:null;
+      if(d.body!==undefined) changes.body=d.body||null;
+      if(d.movement_id!==undefined) changes.movement_id=d.movement_id||null;
+      if(d.plan_id!==undefined) changes.plan_id=d.plan_id||null;
+      write=()=>sb.from("exercise_workouts").update(changes).eq("id",id);
+    }else{
+      const start=new Date(saved?.payload?.started_at??d.started);
+      if(!Number.isFinite(+start)||(!saved&&+start>Date.now())||!duration||!(plan?.title||d.title?.trim())) return fail("请填写名称、非未来的开始时间和训练时长。");
+      const distance=d.distance?Math.round(+d.distance*1000):null, pace=duration*1000/distance;
+      const previous=data.workouts.filter(w=>!w.archived&&w.movement_id===d.movement_id&&exPace(w));
+      personalRecord=!!d.movement_id&&!!distance&&previous.length>0&&previous.every(w=>pace<exPace(w));
+      action="workout";
+      payload={id:requestId,plan_id:plan?.id,kind:plan?.kind??d.kind,title:plan?.title??d.title.trim(),started_at:start.toISOString(),
+        movement_id:d.movement_id||null,body:d.body||null,duration_seconds:duration,intensity,note:d.note,
+        distance_m:distance,heart_rate:d.heart?+d.heart:null};
+    }
+  }else if(mode==="book"){
+    const slot=saved?.payload??data.summary.slots.find(s=>s.day+" "+s.start===d.slot);
+    if(!slot) return fail("这个时间已被占用或已过去，请选另一个。");
+    action="book";payload={...slot,id:requestId,kind:d.kind,body:d.kind==="strength"?d.body:null,
+      title:d.title?.trim()||EX_KINDS[d.kind]+"训练"};
+  }else if(mode==="feedback"){
+    action="feedback";payload={id,note:d.note.trim()||"这次不对"};
+  }
+  if(saved&&action){
+    payload=saved.payload??payload;
+  }else if(action&&action!=="feedback"||mode==="movement"&&!id){
+    save(pending,{id:requestId,payload});
+  }
+  const send=write??(()=>exRpc(action,payload));
+  await exWrite(async()=>{
+    const result=await send();
+    if(!result?.error){
+      if(mode==="set") save(exKey("lastWorkout"),payload.workout_id);
+      save(key,null);save(pending,null);
+    }else if(/^[0-9A-Z]{5}$/.test(result.error.code||"")){
+      save(pending,null);
+    }
+    return result;
+  },{form,close:true,success:personalRecord?"已保存 · 新个人纪录！":"已保存"});
+}
+function exAction(action,el){
+  const {id,v}=el.dataset, data=exData();
+  if(action==="calendar-open"){closeSheet();return changeView("exercise");}
+  if(action==="open") return changeView("exercise");
+  if(action==="retry") return exRead(true);
+  if(action==="settings") return exRead().then(()=>exSheet(action,id,v));
+  if(["set","workout","movement","book","feedback"].includes(action)) return exSheet(action,id,v);
+  if(!data) return;
+  if(action==="request"){
+    const key=exKey("request."+id), requestId=exStable(key);
+    return exWrite(async()=>{
+      const result=await exRpc("request",{id:requestId,kind:id});
+      if(!result.error) save(key,null);
+      return result;
+    },{success:"已排队，建议生成后会显示在运动页"});
+  }
+  if(action==="ai-batch"){
+    const sessions=exUnbooked(data.requests.find(r=>r.id===id),data).map(s=>({...s,id:s.booking_id}));
+    if(sessions.length) return exWrite(()=>exRpc("book_batch",{sessions}),{success:"已排进日程"});
+    return;
+  }
+  if(action==="home-book"||action==="ai-book"){
+    const ai=action==="ai-book", s=ai?data.requests.find(r=>r.id===id)?.result?.sessions[+v]:data.summary.slots[+v];
+    if(!s) return;
+    const key=exKey(ai?`booking.ai.${id}.${v}`:`booking.home.${s.day}.${s.start}`);
+    let bookingId=s.booking_id??exStable(key);
+    const exists=data.plans.find(p=>p.id===bookingId);
+    if(exists){
+      if(ai||data.events.some(e=>e.id===exists.event_id&&!e.archived)) return toast("这条安排已经处理，可在运动页查看。");
+      save(key,null);bookingId=exStable(key);
+    }
+    return exWrite(()=>exRpc("book",{...s,id:bookingId,kind:s.kind??"cardio",title:s.title??"有氧训练"}),
+      {success:"已排进日程"});
+  }
+  if(action==="cancel"){
+    if(!confirm("取消这次安排并从日历隐藏？")) return;
+    return exWrite(()=>exRpc("cancel",{id}),{close:S.panel?.type==="event",success:"已取消安排"});
+  }
+  if(action==="archive"||action==="movement-archive"){
+    const move=action==="movement-archive", archived=(move?data.movements:data.workouts).find(row=>row.id===id)?.archived;
+    if(!archived&&!confirm(move?"隐藏这个动作？历史记录仍可查看。":"隐藏这条训练记录？可通过「已隐藏」筛选恢复。")) return;
+    return exWrite(()=>sb.from(move?"exercise_movements":"exercise_workouts").update({archived:!archived}).eq("id",id),
+      {success:archived?"已恢复":"已隐藏"});
+  }
+}
+
 /* ---------- boot ---------- */
 // Never await Supabase calls inside onAuthStateChange: supabase-js holds a lock there and the calls deadlock.
 async function boot(){
@@ -5207,6 +5742,10 @@ async function boot(){
   const card=new URLSearchParams(location.search).get("card"); // opened from a Shortcut nudge
   if(card){ const a=S.acts.find(x=>x.id===card); if(a) actSheet(a); else { const t=S.tasks.find(x=>x.id===card); if(t) editSheet(t); } history.replaceState(null,"",location.pathname); return; }
   const panel=load(userKey("panel"),null);
+  if(panel?.type==="exercise"&&!S.session){
+    await exRead();
+    if(S.user===user&&$("#sheet").hidden) exSheet(panel.mode,panel.id,panel.value);
+  }
   if(panel?.type==="deep-settings") deepSettingsSheet();
   if(panel?.type==="deep-feedback"||panel?.type==="deep-import"){
     await readDeep();
@@ -5260,7 +5799,7 @@ sb.auth.onAuthStateChange((_e,session)=>{
   closeInterlude();
   if(!$("#sheet").hidden) closeSheet();
   const toastBox=$("#toast"); toastBox.hidden=true; toastBox.innerHTML=""; clearTimeout(tt);
-  Object.assign(S,{user:u,loaded:false,loadError:false,tasks:[],acts:[],rules:[],rulesError:false,outlines:[],outlineError:false,session:null,settings:null,rec:{},projectTime:null,activityLikes:null,progress:null,openingChecked:false,pick:0,learning:null,learningPanelRestore:null,learningRecommendation:null,deep:null});
+  Object.assign(S,{user:u,loaded:false,loadError:false,tasks:[],acts:[],rules:[],rulesError:false,outlines:[],outlineError:false,session:null,settings:null,rec:{},projectTime:null,activityLikes:null,progress:null,openingChecked:false,pick:0,learning:null,learningPanelRestore:null,learningRecommendation:null,deep:null,exercise:null});
   if(u){ S.pick=load(userKey("pick"),0); S.view=load(userKey("view"),"home"); S.cal.day=load(userKey("calendarDay"),null); }
   if(u) setTimeout(boot,0); else render();
 });
