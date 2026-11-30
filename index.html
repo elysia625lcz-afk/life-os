@@ -52,6 +52,8 @@ button{cursor:pointer}
 .btn.primary{background:var(--primary);color:var(--on-primary);border-color:transparent;font-weight:600}
 .btn.small{width:auto;padding:7px 12px;font-size:14px;border-radius:10px}
 .btn:disabled{opacity:.5}
+#sheet-card .btn[data-act^="archive-"]{min-height:44px}
+#sheet-card .btn[data-act="archive-delete"]{color:var(--bad)}
 .list{display:flex;flex-direction:column}
 .row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-top:1px solid var(--line);font-size:15px;background:transparent;border-left:0;border-right:0;border-bottom:0;text-align:left;width:100%}
 .row:first-child{border-top:0}
@@ -361,6 +363,9 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
 .daily-plan { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
 .daily-plan .capture input { flex-basis:0px; min-width:0; }
 .daily-plan .capture button { min-width:5.5rem; }
+.plan-chat-filters { margin:4px 0; }
+.plan-chat-filters .f { min-width:0; }
+.plan-chat-proposal { border:1px solid var(--line); border-radius:12px; padding:10px; }
 .plan-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(245px,.85fr); gap:16px; align-items:start; }
 .plan-calendar,.plan-chat { min-width:0; }
 .plan-chat { grid-column:2; grid-row:1; position:sticky; top:12px; }
@@ -1156,6 +1161,10 @@ function accountSetupView(){
       <button class="btn" type="button" data-act="account-new">开始使用新账户</button>
       <button class="btn" type="button" data-act="logout">退出登录</button>
       <p class="sub" id="link-message" role="status" style="min-height:3em"></p>
+      <label class="fl" for="archive-file">从 Life OS 存档恢复</label>
+      <input type="file" id="archive-file" class="f" style="min-width:0" accept=".json,.csv,application/json,text/csv">
+      <div id="archive-preview"></div>
+      <p class="sub" id="archive-import-message" role="status"></p>
     </form></div>`;
 }
 
@@ -1212,6 +1221,10 @@ async function setupAccount(form,link){
     if(error) throw error;
     if(S.user!==user) return;
     field.value="";
+    if(archiveDraft){
+      archiveDraft=null;
+      await archiveDraftStorage(S.loginId,"delete").catch(()=>{});
+    }
     S.accountSetup=false;
     activateOwner(data);
     await boot();
@@ -1539,6 +1552,7 @@ function timerView(){
       ${S.session.learning_chapter_id?learnBtn("timer-quiz","章节 Quiz"):S.session.learning_project_id?learnBtn("project","打开项目",S.session.learning_project_id):""}</div>
       ${learnRelativeResume(learnFind("chapters",S.session.learning_chapter_id))}
       ${S.session.learning_material?.body?`<details><summary>章节正文</summary><div class="learn-original">${esc(S.session.learning_material.body)}</div></details>`:""}`:""}
+    <div class="chips">${planBtn("open","AI 对话")}</div>
     <div id="daily-plan-timer" hidden>${planBtn("open","重排后面的")}</div>
     <button class="btn primary" data-act="stop">停下</button></section>`;
 }
@@ -2271,7 +2285,7 @@ function calView(){
       ${day!==today()?`<button class="iconbtn" data-act="cal-day" data-v="0">今天</button>`:"<span></span>"}</div>
     ${pageNote("cal")}
     ${calendarTools()}
-    <div class="plan-chat-mobile chips">${planBtn("chat-open","计划 AI")}
+    <div class="plan-chat-mobile chips">${planBtn("chat-open","AI 对话")}
       <span id="daily-plan-mobile-reminder">${planMobileReminder()}</span></div>
     <div class="plan-columns">
     ${planTimeline()}
@@ -3656,7 +3670,7 @@ const planFallbacks={
   invalid_response:"模型回复格式有误",
   worker_error:"云端助手暂时无法完成",
   missing_key:"尚未配置模型钥匙",
-  rate_limit:"已到计划 AI 调用上限",
+  rate_limit:"已到 AI 调用上限",
   model_conflict:"建议与现有安排冲突",
   interrupted:"连接中断",
   dispatch_missing:"会员路径尚未配置 GitHub 派发。",
@@ -3666,10 +3680,11 @@ const planFallbacks={
 
   conflict:"任务或时间有冲突，这批改动没有写入。请核对后重试。",
   expired:"这批计划已跨日，请重新发起。",
+  chat_expired:"这张确认卡已跨日或时区已变，请重新发起。",
   manual:"今天已有手动安排。",
 };
-const planStatuses={working:"正在排…",queued:"等待云端助手",preview:"预览 · 等你确认",applied:"已应用",undone:"已撤销",empty:"已回复",error:"计划未应用",cancelled:"已取消"};
-const planModes={edit:"一句话改",replan:"重排",auto:"自动重排",morning:"醒来前安排"};
+const planStatuses={working:"正在排…",queued:"等待云端助手",preview:"预览 · 等你确认",applied:"已应用",undone:"已撤销",empty:"已回复",error:"处理失败",cancelled:"已取消"};
+const planModes={chat:"问数据",edit:"一句话改",replan:"重排",auto:"自动重排",morning:"醒来前安排"};
 const planBtn=(action,label,id="",extra="")=>`<button class="btn small" type="button" data-act="loop-${action}" data-id="${esc(id)}" ${extra}>${label}</button>`;
 
 const planApiModels={
@@ -3681,7 +3696,11 @@ const planApiCost=value=>new Intl.NumberFormat("zh-CN",{
   style:"currency",currency:"USD",currencyDisplay:"code",maximumFractionDigits:6,
 }).format(Number(value)||0);
 const planActive=job=>["working","queued"].includes(job?.state);
-const planInteractive=job=>["edit","replan"].includes(job.mode);
+const planInteractive=job=>["chat","edit","replan"].includes(job.mode);
+const planInputMode=()=>load(userKey("planInputMode"),"chat");
+const planFilters=()=>load(userKey("planChatFilters"),{q:"",mode:"",state:"",order:"oldest",hide:false});
+const chatFeedbackKey=id=>userKey("planChatFeedback."+id);
+const chatActions={add_task:"加任务",start_timer:"开始计时",capture:"记到收件箱",book_exercise:"排运动"};
 const planPendingAccepts=planActive;
 const planRequest=()=>load(planPendingStorage(),null);
 const planJobs=()=>S.dailyPlan?.jobs||[];
@@ -3693,7 +3712,7 @@ const planTimestamp=value=>value?new Date(value).toLocaleTimeString("zh-CN",{hou
 function planStage(stage,job){
   const model=planModelLabel(stage.model), reason=planFallbacks[stage.reason]||"";
   return ({
-    sent:"已发送",reading:"正在读你今天的安排",thinking:model+" 思考中",checking:"正在检查有没有冲突",
+    sent:"已发送",reading:job.mode==="chat"?"正在读取你的记录":"正在读你今天的安排",thinking:model+" 思考中",checking:job.mode==="chat"?"正在检查回复":"正在检查有没有冲突",
     attempt_failed:[model,reason].filter(Boolean).join(" · "),fallback:"切换到备选模型 "+model+(reason?" · "+reason:""),
     queued:"已排队等云端助手"+(reason?" · "+reason:""),
     runner_queued:"GitHub 已接收，通常等 1–2 分钟",dispatch_unknown:"等待 GitHub 确认",
@@ -3703,8 +3722,33 @@ function planStage(stage,job){
   })[stage.stage]||"";
 }
 
+function chatProposal(job,op){
+  const exerciseType={strength:"力量",cardio:"有氧",sport:"其他运动"};
+  const body={full:"全身",upper:"上肢",lower:"下肢",push:"推",pull:"拉",core:"核心"};
+  const details=[
+    op.day&&op.day+" "+op.start, op.minutes&&op.minutes+" 分钟", op.due&&"截止 "+op.due.replace("T"," "),
+    (op.day||op.due)&&op.timezone,
+    op.kind&&[exerciseType[op.kind],body[op.body],op.intensity==="easy"?"轻松":"正常"].filter(Boolean).join(" · "),
+  ].filter(Boolean);
+  return `<div class="plan-chat-proposal stack"><strong>${esc(chatActions[op.op])} · ${esc(op.title)}</strong>
+    ${details.length?`<div class="sub">${esc(details.join(" · "))}</div>`:""}
+    ${job.state==="preview"?`<div class="chips">${planBtn("apply","确认"+chatActions[op.op],job.id)}${planBtn("cancel","放弃",job.id)}</div>`:""}
+    ${job.state==="applied"?`<div>${planBtn("undo","撤销"+chatActions[op.op],job.id)}</div>`:""}</div>`;
+}
+
+function chatFeedback(job){
+  if(!job.assistant) return "";
+  if(job.feedback?.length) return '<p class="sub">反馈已记下</p>';
+  const key=chatFeedbackKey(job.id);
+  return `<details data-chat-feedback="${esc(job.id)}" ${load(key+".open",false)?"open":""}>
+    <summary>这次不对</summary>
+    <label><span class="fl">哪里不对（可以留空）</span><input class="f" maxlength="500" data-feedback-note="${esc(job.id)}"
+      value="${esc(load(key,""))}"></label>
+    <div>${planBtn("feedback","提交反馈",job.id)}</div></details>`;
+}
+
 function planJobCard(job, latest){
-  const details=job.operations||[];
+  const details=job.operations||[], chat=job.mode==="chat";
   const label=job.model?" · "+planModelLabel(job.model):"";
   const stages=job.stages||[];
   const messages=planInteractive(job)?job.instruction||"重排后面的":"";
@@ -3716,7 +3760,7 @@ function planJobCard(job, latest){
       <summary class="sub">处理进度</summary><ol class="plan-chat-stages sub">${stages.map(stage=>`<li><time datetime="${esc(stage.at)}">${esc(planTimestamp(stage.at))}</time>${esc(planStage(stage,job))}</li>`).join("")}</ol></details>`:""}
     ${job.api_usage?.tokens? `<div class="sub">API · ${Number(job.api_usage.tokens).toLocaleString("zh-CN")} token · 约 ${esc(planApiCost(job.api_usage.estimated_usd))}</div>`:""}
     ${job.assistant||job.partial?`<p class="plan-chat-message">${esc(job.assistant||job.partial)}</p>`:""}
-    ${details.length?`<details data-changes="${esc(job.id)}" ${load(userKey("dailyPlanChanges."+job.id),true)?"open":""}>
+    ${chat?(details[0]?chatProposal(job,details[0]):""):details.length?`<details data-changes="${esc(job.id)}" ${load(userKey("dailyPlanChanges."+job.id),true)?"open":""}>
       <summary>${job.state==="queued"?"晨间规则草稿":job.state==="preview"?"建议改动":job.state==="cancelled"?"已放弃的建议":"改了哪几项"} · ${details.length}</summary>
       ${details.map((op,n)=>{
         const name=S.tasks.find(t=>t.id===op.id)?.title||op.title||"事项";
@@ -3725,8 +3769,9 @@ function planJobCard(job, latest){
         return `<div class="daily-plan-change"><strong>${esc(name)}</strong><span class="sub">${esc(when)} · ${esc(op.reason)}</span>
           ${op.source==="ai"&&["applied","preview"].includes(job.state)?planBtn("feedback",job.feedback?.includes(n)?"已记下":"这次不对",job.id,`data-v="${n}" ${job.feedback?.includes(n)?"disabled":""}`):""}</div>`;
       }).join("")}</details>`:""}
-    ${job.state==="preview"?`<div class="chips">${planBtn("apply","应用这批改动",job.id)}${planBtn("cancel","放弃",job.id)}</div>`:""}
-    ${job.state==="applied"?`<div>${planBtn("undo","撤销整批",job.id)}</div>`:""}
+    ${!chat&&job.state==="preview"?`<div class="chips">${planBtn("apply","应用这批改动",job.id)}${planBtn("cancel","放弃",job.id)}</div>`:""}
+    ${!chat&&job.state==="applied"?`<div>${planBtn("undo","撤销整批",job.id)}</div>`:""}
+    ${chat?chatFeedback(job):""}
     ${planActive(job)?`<div>${planBtn("cancel","取消",job.id)}</div>`:""}
   </article>`;
 }
@@ -3735,14 +3780,20 @@ function planResult(){
   const day=planHistoryDay(), current=day===planToday(), history=S.planHistory?.day===day?S.planHistory:null;
   const todayJobs=current?planJobs():[];
   const byId=new Map([...(history?.jobs||[]),...todayJobs].map(job=>[job.id,job]));
-  const jobs=[...byId.values()].sort((a,b)=>(a.created_at||"").localeCompare(b.created_at||""));
+  const filters=planFilters(), query=filters.q.trim().toLowerCase(), all=[...byId.values()];
+  const jobs=all.filter(job=> (!filters.mode || (filters.mode==="plan"?job.mode!=="chat":job.mode===filters.mode)) &&
+    (!filters.state || (filters.state==="active"?planActive(job):job.state===filters.state)) &&
+    (!filters.hide || planActive(job) || job.state==="preview") &&
+    (!query || [job.instruction,job.assistant,...(job.operations||[]).map(op=>op.title)].some(text=>text?.toLowerCase().includes(query))))
+    .sort((a,b)=>(filters.order==="newest"?-1:1)*(a.created_at||"").localeCompare(b.created_at||""));
   const pending=current?planRequest():null;
-  return `<div class="stack">${S.dailyPlanError?`<p class="sub">计划服务暂时没连上。 ${planBtn("retry","重试")}</p>`:""}
+  return `<div class="stack">${S.dailyPlanError?`<p class="sub">对话服务暂时没连上。 ${planBtn("retry","重试")}</p>`:""}
+    ${all.length?`<p class="sub">显示 ${jobs.length} / ${all.length} 条已加载对话</p>`:""}
     ${history?.more?planBtn("older","更早的对话"):""}
     ${jobs.map((job,i)=>planJobCard(job,i===jobs.length-1)).join("")}
     ${pending&&!byId.has(pending.id)?`<p class="sub">${esc(planTimestamp(pending.sentAt))} · 已发送，等待确认收到</p>
       <div>${planBtn("cancel","取消",pending.id)}</div>`:""}
-    ${!jobs.length&&!pending&&!S.dailyPlanError?`<p class="sub">${history?.error?"没有读到对话。 "+planBtn("history-retry","重试"):history?"这一天还没有对话。":"正在读取对话…"} </p>`:""}</div>`;
+    ${!jobs.length&&!pending&&!S.dailyPlanError?`<p class="sub">${all.length?"没有符合筛选条件的对话。":history?.error?"没有读到对话。 "+planBtn("history-retry","重试"):history?"这一天还没有对话。":"正在读取对话…"} </p>`:""}</div>`;
 }
 
 function planNeedsReplan(){
@@ -3754,15 +3805,34 @@ function planMobileReminder(){
   return planHistoryDay()===planToday()&&planNeedsReplan()
     ?planBtn("mobile-replan","重排后面的","",planBusy()?"disabled":""):"";
 }
+function planFilterMarkup(){
+  const f=planFilters();
+  return `<details class="plan-chat-filters" id="plan-chat-filters" ${load(userKey("planChatFiltersOpen"),false)?"open":""}>
+    <summary>查找对话</summary>
+    <div class="stack">
+      <label><span class="fl">关键字</span><input class="f" type="search" data-plan-filter="q" value="${esc(f.q)}"></label>
+      <div class="grid2">
+        <label><span class="fl">类型</span><select class="f" data-plan-filter="mode">${selectOptions([["","全部"],["chat","问数据"],["plan","计划"]],f.mode)}</select></label>
+        <label><span class="fl">状态</span><select class="f" data-plan-filter="state">${selectOptions([["","全部"],["active","处理中"],["preview","待确认"],["empty","已回复"],["applied","已应用"],["undone","已撤销"],["cancelled","已取消"],["error","失败"]],f.state)}</select></label>
+        <label><span class="fl">排序</span><select class="f" data-plan-filter="order">${selectOptions([["oldest","最早在前"],["newest","最新在前"]],f.order)}</select></label>
+      </div>
+      <label><input type="checkbox" data-plan-filter="hide" ${f.hide?"checked":""}> 隐藏已处理</label>
+    </div>
+  </details>`;
+}
+
 function planTimeline(){
   const active=planHistoryDay()===planToday(), busy=planBusy();
-  return `<aside class="focus daily-plan plan-chat" data-open="${load(userKey("planChatOpen"),false)}" aria-label="计划 AI">
-    <div class="plan-chat-heading"><strong>计划 AI</strong><div class="plan-chat-mobile">${planBtn("chat-close","关闭")}</div></div>
+  return `<aside class="focus daily-plan plan-chat" data-open="${load(userKey("planChatOpen"),false)}" aria-label="AI 对话">
+    <div class="plan-chat-heading"><strong>AI 对话</strong><div class="plan-chat-mobile">${planBtn("chat-close","关闭")}</div></div>
     ${S.session?planBtn("timer","返回计时"):""}
-    <div id="daily-plan-results" class="plan-chat-log" tabindex="0" aria-label="计划对话">${planResult()}</div>
+    ${planFilterMarkup()}
+    <div id="daily-plan-results" class="plan-chat-log" tabindex="0" aria-label="对话记录">${planResult()}</div>
     ${active?`<div id="daily-plan-reminder">${planNeedsReplan()?planBtn("replan","重排后面的","",busy?"disabled":""):""}</div>
+    <label><span class="fl">发送方式</span><select class="f" id="plan-input-mode">
+      ${selectOptions([["chat","问数据或请 AI 做事"],["edit","改计划"]],planInputMode())}</select></label>
     <form id="daily-plan-form" class="capture">
-      <input id="daily-plan-input" aria-label="问今天怎么排，或一句话改计划" maxlength="600" autocomplete="off" placeholder="问安排，或一句话改计划"
+      <input id="daily-plan-input" aria-label="给 AI 的消息" maxlength="600" autocomplete="off" placeholder="输入问题或想做的事"
         value="${esc(load(planDraftStorage(),""))}">
       <button type="submit" ${busy?"disabled":""}>${busy?"进行中…":"发送"}</button>
     </form>`:""}
@@ -3770,6 +3840,8 @@ function planTimeline(){
 }
 
 function paintPlanResults(){
+  const filters=$("#plan-chat-filters");
+  if(filters) filters.ontoggle=()=>{if(filters.isConnected) save(userKey("planChatFiltersOpen"),filters.open);};
   const box=$("#daily-plan-results"), submit=$("#daily-plan-form button"), busy=planBusy();
   if(submit){submit.disabled=busy;submit.textContent=busy?"进行中…":"发送";}
   if(box){
@@ -3779,6 +3851,9 @@ function paintPlanResults(){
       box.planMarkup=content;
       box.innerHTML=content;
       box.scrollTop=atEnd?box.scrollHeight:scroll;
+      box.querySelectorAll("[data-chat-feedback]").forEach(node=>{node.ontoggle=()=>{
+        if(node.isConnected) save(chatFeedbackKey(node.dataset.chatFeedback)+".open",node.open);
+      };});
       for(const [attr,key] of [["stages","Stages"],["changes","Changes"]]){
         box.querySelectorAll("[data-"+attr+"]").forEach(node=>{node.ontoggle=()=>{
           if(node.isConnected) save(userKey("dailyPlan"+key+"."+node.dataset[attr]),node.open);
@@ -3868,7 +3943,7 @@ async function planSubmit(mode, retry=false){
   const existing=planRequest();
   if(existing?.cancelled||(!retry&&planBusy())) return;
   const instruction=load(planDraftStorage(),"").trim();
-  if(mode==="edit"&&!instruction&&!existing) return;
+  if(["edit","chat"].includes(mode)&&!instruction&&!existing) return;
   const request=existing||{id:crypto.randomUUID(),mode,instruction,sentAt:new Date().toISOString()};
   save(planPendingStorage(),request);
   S.planResumed=request.id;
@@ -3996,7 +4071,7 @@ async function planAction(action,el){
     const open=action!=="chat-close";
     save(userKey("planChatOpen"),open);
     const panel=$(".plan-chat");if(panel) panel.dataset.open=String(open);
-    const box=$("#daily-plan-results");if(open&&box) box.scrollTop=box.scrollHeight;
+    const box=$("#daily-plan-results");if(open&&box) box.scrollTop=load(userKey("planChatScroll."+planHistoryDay()),box.scrollHeight);
     if(action==="mobile-replan") return planSubmit("replan");
     return;
   }
@@ -4015,10 +4090,16 @@ async function planAction(action,el){
   el.disabled=true;
   const user=S.user;
   try{
-    const result=await q(sb.rpc("web_plan",{p_action:action,p_data:{id:el.dataset.id,index:el.dataset.v}}),"计划没有更新");
+    const result=await q(sb.rpc("web_plan",{p_action:action,p_data:{id:el.dataset.id,index:el.dataset.v,
+      ...(action==="feedback"&&el.dataset.v===undefined?{note:load(chatFeedbackKey(el.dataset.id),"")}:{})}}),"对话记录没有更新");
     if(S.user!==user) return;
-    if(result.error==="changed") toast("改动之后的任务已有变化，整批撤销已停止。");
+    if(result.error==="changed") toast(result.mode==="chat"?"相关记录已有变化，无法撤销。":"改动之后的任务已有变化，整批撤销已停止。");
+    if(result.error==="chat_conflict") toast("当前计时、时间或相关记录有冲突。请重新发出请求。");
+    if(action==="feedback"&&result.mode==="chat"&&result.feedback?.length) save(chatFeedbackKey(result.id),null);
+    if(result.mode==="chat"&&result.state==="applied"&&result.operations?.[0]?.op==="start_timer"&&S.view==="cal")
+      S.planDuringTimer=true;
     S.busy=false;
+    if(S.dailyPlan?.jobs) S.dailyPlan.jobs=S.dailyPlan.jobs.map(job=>job.id===result.id?result:job);
     if(result.day&&S.planHistory?.day===result.day) S.planHistory.jobs=S.planHistory.jobs.map(job=>job.id===result.id?result:job);
     if(["applied","undone"].includes(result.state)&&action!=="feedback") await refresh();
     await planRead();paintPlanResults();
@@ -4386,6 +4467,286 @@ async function completionSheet(mode="surveys",id=null,taskId=null){
   card.scrollTop=scroll;
 }
 
+/* ---------- data portability ---------- */
+const ARCHIVE_FORMAT="life-os-archive", ARCHIVE_MAX_BYTES=25_000_000;
+const DELETE_PHRASE="删除我的账号";
+const BACKUP_FOLDER=/^[A-Za-z0-9_-]{1,40}(\/[A-Za-z0-9_-]{1,40}){0,3}$/;
+let archiveDraft=null;
+
+function checkArchive(archive){
+  if(archive?.format!==ARCHIVE_FORMAT||archive.version!==1||typeof archive.exported_at!=="string"||
+      !Number.isFinite(Date.parse(archive.exported_at))||!archive.tables||Array.isArray(archive.tables)||
+      typeof archive.tables!=="object"||!Object.keys(archive.tables).length) throw new Error("invalid archive");
+  for(const [table,rows] of Object.entries(archive.tables)){
+    if(!/^[a-z][a-z0-9_]*$/.test(table)||!Array.isArray(rows)||rows.some(r=>!r||typeof r!=="object"||
+      Array.isArray(r)||Object.keys(r).some(key=>!/^[a-z][a-z0-9_]*$/.test(key)))) throw new Error("invalid archive table");
+  }
+  return archive;
+}
+function encodeArchiveCSV(archive){
+  const entries=Object.entries(archive.tables);
+  const keys=new Set();
+  for(const [,rows] of entries) for(const row of rows) for(const key of Object.keys(row)) keys.add(key);
+  const fields=[...keys].sort();
+  const escape=value=>'"'+String(value).replaceAll('"','""')+'"';
+  const line=cells=>cells.map(escape).join(",");
+  const lines=[line(["table","type",...fields]),line([ARCHIVE_FORMAT,"1",archive.exported_at])];
+  for(const [table,rows] of entries){
+    lines.push(line([table,"table"]));
+    for(const row of rows) lines.push(line([table,"row",...fields.map(key=>
+      Object.hasOwn(row,key)?JSON.stringify(row[key]):"")]));
+  }
+  return lines.join("\r\n")+"\r\n";
+}
+function decodeArchiveCSV(raw){
+  const value=raw.replace(/^\uFEFF/,"");
+  const cell=/"((?:[^"]|"")*)"|([^",\r\n]*)/y;
+  const tables=Object.create(null);
+  let position=0, index=0, fields, exported_at;
+  while(position<value.length){
+    const cells=[];
+    for(;;){
+      cell.lastIndex=position;
+      const match=cell.exec(value);
+      if(!match) throw new Error("invalid CSV field");
+      cells.push(match[1]?.replaceAll('""','"')??match[2]);
+      position=cell.lastIndex;
+      if(value[position]!==",") break;
+      position++;
+    }
+    if(value[position]==="\r") position++;
+    if(value[position]==="\n") position++;
+    else if(position!==value.length) throw new Error("invalid CSV line");
+    const [name,type,...data]=cells;
+    if(index===0){
+      if(name!=="table"||type!=="type"||new Set(data).size!==data.length||
+          data.some(key=>!/^[a-z][a-z0-9_]*$/.test(key))) throw new Error("invalid CSV header");
+      fields=data;
+    }else if(index===1){
+      if(name!==ARCHIVE_FORMAT||type!=="1"||data.length!==1) throw new Error("invalid CSV version");
+      exported_at=data[0];
+    }else if(type==="table"&&data.length===0&&!Object.hasOwn(tables,name)){
+      tables[name]=[];
+    }else if(type==="row"&&Object.hasOwn(tables,name)&&data.length===fields.length){
+      tables[name].push(Object.fromEntries(fields.flatMap((key,i)=>data[i]===""?[]:[[key,JSON.parse(data[i])]])));
+    }else throw new Error("invalid CSV table");
+    index++;
+  }
+  return checkArchive({format:ARCHIVE_FORMAT,version:1,exported_at,tables});
+}
+function downloadArchive(blob,name){
+  const url=URL.createObjectURL(blob), anchor=document.createElement("a");
+  anchor.href=url;anchor.download=name;
+  document.body.append(anchor);anchor.click();anchor.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function archiveMessage(message,id="archive-message"){
+  const field=$("#"+id);
+  if(field) field.textContent=message;
+}
+function archiveCall(action,args){
+  return sb.functions.invoke("data-portability",{body:{action,...args}});
+}
+async function archiveDraftStorage(owner,action,data){
+  if(!window.indexedDB) return;
+  const db=await new Promise((resolve,reject)=>{
+    const request=indexedDB.open("lifeos-portability",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("imports");
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+  try{
+    return await new Promise((resolve,reject)=>{
+      const transaction=db.transaction("imports",action==="get"?"readonly":"readwrite");
+      const store=transaction.objectStore("imports");
+      const request=action==="put"?store.put(data,owner):store[action](owner);
+      transaction.oncomplete=()=>resolve(request.result);
+      transaction.onerror=transaction.onabort=()=>reject(transaction.error);
+    });
+  }finally{db.close();}
+}
+function paintArchivePreview(){
+  const host=$("#archive-preview"), draft=archiveDraft;
+  if(!host) return;
+  if(!draft||draft.owner!==S.loginId){host.innerHTML="";return;}
+  const counts=Object.entries(draft.archive.tables).filter(([,rows])=>rows.length);
+  const total=counts.reduce((sum,[,rows])=>sum+rows.length,0);
+  const labels={tasks:"任务",events:"日程",captures:"随手记",sessions:"计时",settings:"设置",
+    activities:"活动",app_usage:"娱乐记录",learning_tracks:"学习路线",exercise_workouts:"运动记录",
+    ai_messages:"AI 对话",deep_searches:"深度搜索",completion_surveys:"完成问卷"};
+  host.innerHTML=`<p class="sub">${esc(draft.name)} · ${total} 条记录 · ${esc(draft.archive.exported_at.slice(0,10))}</p>
+    ${counts.length?`<details><summary>查看各项记录数量</summary>
+    <ul>${counts.map(([table,rows])=>`<li>${esc(labels[table]||table)} · ${rows.length}</li>`).join("")}</ul></details>`:
+    '<p class="sub">这是空存档。恢复后可以开始添加记录。</p>'}
+    <button type="button" class="btn primary" data-act="archive-restore">确认恢复</button>
+    <button type="button" class="btn" data-act="archive-discard">清除预览</button>`;
+}
+async function loadArchiveDraft(user){
+  const owner=S.loginId;
+  try{
+    const draft=await archiveDraftStorage(owner,"get");
+    if(S.user===user&&S.accountSetup&&draft&&!S.busy&&!archiveDraft){
+      archiveDraft=draft;paintArchivePreview();
+    }
+  }catch{}
+}
+async function chooseArchive(file){
+  if(!file||!S.accountSetup||!beginWrite()) return;
+  const user=S.user, owner=S.loginId, field=$("#archive-file");
+  field.disabled=true;
+  try{
+    archiveDraft=null;paintArchivePreview();
+    await archiveDraftStorage(owner,"delete").catch(()=>{});
+    if(file.size>ARCHIVE_MAX_BYTES) return archiveMessage("文件超过 25 MB。","archive-import-message");
+    const raw=await file.text();
+    const archive=/\.csv$/i.test(file.name)?decodeArchiveCSV(raw):checkArchive(JSON.parse(raw.replace(/^\uFEFF/,"")));
+    if(S.user!==user) return;
+    const draft={owner,name:file.name,archive};
+    archiveDraft=draft;paintArchivePreview();
+    archiveMessage("预览已就绪。","archive-import-message");
+    try{await archiveDraftStorage(owner,"put",draft);}
+    catch{archiveMessage("预览已就绪。当前浏览器无法跨刷新保留文件。","archive-import-message");}
+  }catch{if(S.user===user) archiveMessage("无法读取。请选择从 Life OS 下载的完整 JSON 或 CSV。","archive-import-message");}
+  finally{field.disabled=false;S.busy=false;}
+}
+function paintBackupStatus(data){
+  const host=$("#archive-backups");
+  const draft=load(userKey("backupDraft"),null)||data;
+  const past=data.backups.filter(item=>item.saved_at);
+  const pending=data.backups.find(item=>!item.saved_at);
+  host.innerHTML=`<label class="setting-switch"><input id="backup-enabled" type="checkbox" ${draft.enabled?"checked":""}
+      ${data.deleting?"disabled":""}>每周自动备份</label>
+    <label class="fl" for="backup-folder">Supabase 私有备份文件夹</label>
+    <input class="f" id="backup-folder" maxlength="163" value="${esc(draft.folder)}" ${data.deleting?"disabled":""}>
+    <button type="button" class="btn" data-act="archive-save" ${data.deleting?"disabled":""}>保存备份设置</button>
+    ${data.deleting?'<p class="sub">账号删除尚未完成。请在下面重新确认并继续。</p>':""}
+    ${pending?'<p class="sub">最近一次备份正在处理或等待重试。</p>':""}
+    <details id="archive-history" ${load(userKey("archiveHistory"),false)?"open":""}>
+      <summary>历史备份（${past.length}）</summary>
+      ${past.length?`<div class="list">${past.map(item=>`<button type="button" class="row" data-act="archive-download"
+          data-id="${esc(item.week)}" ${data.deleting?"disabled":""}>下载 ${esc(item.week)} 当周备份 <small>${esc(new Date(item.saved_at).toLocaleString("zh-CN"))}</small></button>`).join("")}</div>`:
+        '<p class="sub">还没有已保存的周备份。</p>'}
+    </details>`;
+  const remember=()=>save(userKey("backupDraft"),{enabled:$("#backup-enabled").checked,folder:$("#backup-folder").value});
+  $("#backup-enabled").onchange=remember;$("#backup-folder").oninput=remember;
+  $("#archive-history").ontoggle=ev=>{if(ev.target.isConnected) save(userKey("archiveHistory"),ev.target.open);};
+}
+async function archiveSettings(){
+  const user=S.user;
+  openSheet(`<h2>数据与备份</h2>
+    <p class="sub">下载已同步的数据。换账号时，可在新账号的连接页面选择这份文件恢复。</p>
+    <div class="grid2"><button type="button" class="btn primary" data-act="archive-json">下载 JSON</button>
+      <button type="button" class="btn" data-act="archive-csv">下载 CSV</button></div>
+    <h3>每周备份</h3>
+    <div id="archive-backups" style="display:grid;gap:8px;min-width:0"><p class="sub">正在查看备份设置…</p></div>
+    <p class="sub" id="archive-message" role="status" style="min-height:3em"></p>
+    <details id="archive-danger" ${load(userKey("archiveDangerOpen"),false)?"open":""}><summary>删除账号和全部数据</summary>
+      <p class="sub">删除会清除同步数据、周备份及连接到同一份数据的登录。请先下载要保留的存档。</p>
+      <label class="fl" for="archive-phrase">输入「${DELETE_PHRASE}」</label>
+      <input class="f" id="archive-phrase" autocomplete="off" spellcheck="false">
+      <button type="button" class="btn danger" data-act="archive-delete">继续删除</button></details>
+    <button type="button" class="btn" data-act="settings">返回设置</button>`,{type:"data-portability"});
+  $("#archive-danger").ontoggle=ev=>{if(ev.target.isConnected) save(userKey("archiveDangerOpen"),ev.target.open);};
+  const host=$("#archive-backups");
+  try{
+    const {data,error}=await sb.rpc("lifeos_backup_status");
+    if(error||!data) throw new Error("status");
+    if(host.isConnected&&S.user===user) paintBackupStatus(data);
+  }catch{
+    if(host.isConnected) host.innerHTML='<p class="sub">暂时无法读取周备份。请联网后重新打开此页。</p>';
+  }
+}
+function clearDeletedArchiveAccount(owner,login){
+  purgeOfflineSnapshot(login);
+  try{
+    for(const key of Object.keys(localStorage)){
+      if(key.startsWith("los."+owner+".")||key.startsWith("los."+login+".")||
+        ["los.capDraft","los.loginEmail","los.loginNotice","los."+offlineSettingKey(login)].includes(key)){
+        localStorage.removeItem(key);
+      }
+    }
+  }catch{}
+}
+async function archiveAction(action,id){
+  if(action==="open") return archiveSettings();
+  const user=S.user, login=S.loginId;
+  if(!user) return;
+  const draft=archiveDraft;
+  if(action==="restore"&&(!S.accountSetup||draft?.owner!==login)) return;
+  const phrase=action==="delete"?$("#archive-phrase")?.value:null;
+  if(action==="delete"&&phrase!==DELETE_PHRASE) return archiveMessage("请输入完整确认语「删除我的账号」。");
+  if(action==="delete"&&!confirm("永久删除账号、同步数据和所有周备份？")) return;
+  if(!beginWrite()) return;
+  const host=$(S.accountSetup?"#account-link":"#sheet-card");
+  const controls=[...host.querySelectorAll("input,button")].filter(el=>!el.disabled);
+  controls.forEach(el=>el.disabled=true);
+  const message=S.accountSetup?"archive-import-message":"archive-message";
+  try{
+    if(action==="discard"){
+      archiveDraft=null;paintArchivePreview();
+      $("#archive-file").value="";
+      await archiveDraftStorage(login,"delete");
+      archiveMessage("预览已清除。",message);
+    }else if(action==="restore"){
+      archiveMessage("正在恢复…",message);
+      const {data,error}=await sb.rpc("lifeos_restore_archive",{p_archive:draft.archive});
+      if(error) throw error;
+      await archiveDraftStorage(login,"delete").catch(()=>{});
+      if(S.user!==user) return;
+      archiveDraft=null;S.accountSetup=false;activateOwner(data);
+      await boot();toast("存档已恢复");
+    }else if(action==="json"||action==="csv"){
+      archiveMessage("正在准备下载…");
+      const {data,error}=await sb.rpc("lifeos_export_archive");
+      if(error) throw error;
+      const archive=checkArchive(data);
+      if(S.user!==user) return;
+      const contents=action==="json"?JSON.stringify(archive,null,2):encodeArchiveCSV(archive);
+      downloadArchive(new Blob([contents],{type:action==="json"?"application/json":"text/csv;charset=utf-8"}),
+        "life-os-"+archive.exported_at.slice(0,10)+"."+action);
+      archiveMessage("下载已开始。");
+    }else if(action==="save"){
+      const folder=$("#backup-folder").value.trim();
+      if(!BACKUP_FOLDER.test(folder)) return archiveMessage("请输入 1–4 层文件夹，每层用 1–40 个字母、数字、横线或下划线。");
+      const {error}=await sb.rpc("lifeos_set_backup",{p_enabled:$("#backup-enabled").checked,p_folder:folder});
+      if(error) throw error;
+      if(S.user!==user) return;
+      save(userKey("backupDraft"),null);await archiveSettings();archiveMessage("备份设置已保存。");
+    }else if(action==="download"){
+      const {data,error}=await archiveCall("download",{week:id});
+      if(error) throw error;
+      if(S.user!==user) return;
+      downloadArchive(new Blob([JSON.stringify(checkArchive(data),null,2)],{type:"application/json"}),"life-os-week-"+id+".json");
+      archiveMessage("下载已开始。");
+    }else if(action==="delete"){
+      archiveMessage("正在清理账号和周备份…");
+      const {data,error}=await archiveCall("delete",{phrase,confirmed:true});
+      if(error||!data?.deleted) throw error||new Error("deletion");
+      await archiveDraftStorage(login,"delete").catch(()=>{});
+      if(S.user!==user) return;
+      clearDeletedArchiveAccount(user.id,login);
+      S.offlineSigningOut=true;
+      S.loaded=false;S.tasks=[];S.session=null;S.settings=null;
+      try{
+        const {error:signOutError}=await sb.auth.signOut({scope:"local"});
+        if(signOutError) throw signOutError;
+        toast("账号已删除");
+      }catch{
+        // The Auth server may already have removed the underlying session.
+        try{localStorage.removeItem(AUTH_STORAGE_KEY);}catch{}
+        location.reload();
+      }finally{clearDeletedArchiveAccount(user.id,login);}
+    }
+  }catch(error){
+    if(S.user===user) archiveMessage(action==="restore"?
+      (error?.code==="23505"?"恢复未完成。请使用尚未初始化的新账号或核对存档内是否有重复记录。":
+        "恢复未完成，未写入部分记录。请核对存档或稍后重试。"):
+      action==="delete"?"删除尚未确认完成。请联网后重新确认，继续清理。":"暂时无法完成，请稍后重试。",message);
+  }finally{
+    controls.forEach(el=>el.disabled=false);S.busy=false;
+  }
+}
+
 function settingsSheet(){
   const st=S.settings||{}, key=userKey("settingsDraft"), draft=load(key,{});
   const openingKey=userKey("openingEnabled");
@@ -4403,7 +4764,8 @@ function settingsSheet(){
     <button class="row" data-act="ex-settings">运动设置</button>
     <button class="row" data-act="deep-settings">深度搜索设置</button>
     <button class="row" data-act="show-rules">规则本和记事本</button>
-    <button class="row" data-act="show-activities">活动卡</button></nav>
+    <button class="row" data-act="show-activities">活动卡</button>
+    <button class="row" data-act="archive-open">数据与备份</button></nav>
     ${pwaAvailable?`<details id="offline-settings" ${load(userKey("offlineSettingsOpen"),false)?"open":""}>
       <summary>安装与离线</summary>
       <p class="sub">iPhone 在 Safari 的共享菜单选「添加到主屏幕」。如果看到「作为网页 App 打开」，请打开该选项。Android 在浏览器菜单选「安装应用」或「添加到主屏幕」。从图标打开后，联网登录并等任务同步。</p>
@@ -6131,6 +6493,7 @@ async function logout(){
   S.offlineSigningOut=true;
   purgeOfflineSnapshot(S.loginId);
   try{
+    await archiveDraftStorage(S.loginId,"delete").catch(()=>{});
     const {error}=await sb.auth.signOut({scope:"local"});
     if(error) toast("没退出登录："+error.message);
   }finally{ if(S.user===user) S.offlineSigningOut=false; S.busy=false; }
@@ -6142,6 +6505,7 @@ document.addEventListener("click",async ev=>{
   if(a==="close-sheet") return closeSheet();
   if(a==="retry") return boot();
   if(a==="logout") return logout();
+  if(a.startsWith("archive-")) return archiveAction(a.slice(8),id);
   if(a==="account-new"&&S.accountSetup){
     if(!confirm("以此账号开始？如有旧数据，请先使用旧设备钥匙连接。")) return;
     return setupAccount($("#account-link"),false);
@@ -6272,6 +6636,9 @@ document.addEventListener("click",async ev=>{
       }});
     }catch(e){}finally{ S.busy=false; } return; }
 });
+document.addEventListener("change",ev=>{
+  if(ev.target.id==="archive-file") void chooseArchive(ev.target.files?.[0]);
+});
 document.addEventListener("submit",async ev=>{
   if(ev.target.dataset.exForm){ev.preventDefault();return exSubmit(ev.target);}
   if(ev.target.dataset.deepForm){ev.preventDefault();return deepSubmit(ev.target);}
@@ -6290,6 +6657,11 @@ document.addEventListener("submit",async ev=>{
     return setupAccount(ev.target,true);
   }
 });
+function updatePlanFilter(field){
+  save(userKey("planChatFilters"),{...planFilters(),
+    [field.dataset.planFilter]:field.type==="checkbox"?field.checked:field.value});
+  paintPlanResults();
+}
 function updateSearch(field,name,defaults){
   const key=userKey(name);
   save(key,{...load(key,defaults),q:field.value});
@@ -6298,11 +6670,14 @@ function updateSearch(field,name,defaults){
   const replacement=$("#"+id);replacement.focus();replacement.setSelectionRange(pos,pos);
 }
 document.addEventListener("submit",ev=>{
-  if(ev.target.id==="daily-plan-form"){ev.preventDefault();void planSubmit("edit");}
+  if(ev.target.id==="daily-plan-form"){ev.preventDefault();void planSubmit(planInputMode());}
 });
 document.addEventListener("input",ev=>{
   const field=ev.target;
   if(field.id==="em"){save("loginEmail",field.value);return;}
+  if(field.id==="plan-input-mode"){save(userKey("planInputMode"),field.value);return;}
+  if(field.dataset.planFilter) return updatePlanFilter(field);
+  if(field.dataset.feedbackNote){save(chatFeedbackKey(field.dataset.feedbackNote),field.value);return;}
   if(field.id==="daily-plan-input"){save(planDraftStorage(),field.value);return;}
   if(exInputChange(field)) return;
   if(deepInput(field)) return;
@@ -7593,7 +7968,7 @@ async function bootAccount(user){
       if(data.needs_setup){
         S.accountSetup=true;
         purgeOfflineSnapshot(S.loginId);
-        leaveOffline();render();return;
+        leaveOffline();render();void loadArchiveDraft(user);return;
       }
     }
     await readAll();
@@ -7668,6 +8043,7 @@ async function bootAccount(user){
   }
   if(panel?.type==="daily-plan-settings"&&!S.session) void planSettings();
   if(panel?.type==="settings"&&!S.session) settingsSheet();
+  if(panel?.type==="data-portability"&&!S.session) void archiveSettings();
   if(panel?.type==="reminder-settings"&&!S.session) reminderSettingsSheet();
   if(panel?.type==="choose-feedback"&&!S.session) chooseFeedbackSheet(panel.id);
   if(panel?.type==="choose-settings"&&!S.session) chooseSettingsSheet();
@@ -7683,6 +8059,7 @@ if(sb) sb.auth.onAuthStateChange((_e,session)=>{
   const u=session?{...session.user}:null;
   if(_e==="INITIAL_SESSION"&&!u&&storedLoginId()) enterOffline();
   if((u?.id??null)===(S.loginId??null)) return;
+  archiveDraft=null;
   const snapshot=load(OFFLINE_SNAPSHOT,null);
   if(snapshot&&snapshot.login!==u?.id) purgeOfflineSnapshot(snapshot.login);
   if(u){ loginNotice=""; save("loginNotice",null); save("loginEmail",null); }
