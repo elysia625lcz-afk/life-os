@@ -949,6 +949,11 @@ async function refresh(){
       if(S.view==="deepSearch"&&!S.session) return readDeep(true);
       if(S.view==="projects") S.projectTime=null;
       if(S.view==="activities") S.activityLikes=null;
+      const search=$("#allq");
+      if(!S.session&&search&&document.activeElement===search){
+        refreshTaskSearch();
+        return;
+      }
       render();
     }
   }catch(e){offlineReadError(e);}
@@ -1984,26 +1989,43 @@ async function wishAction(a,v){
   save(key,{...f,[keyByAction[a]]:a==="wish-hide"?v==="1":v});render();
 }
 
-function allView(){
+const allTasks=()=>S.tasks.filter(t=>visibleTask(t)&&t.kind!=="routine");
+const taskStatusCount=(tasks,status)=>tasks.filter(t=>status==="todo"?["todo","doing"].includes(t.status):t.status===status).length;
+
+function allResults(tasks){
   const f=S.all, ql=f.q.trim().toLowerCase();
-  const tasks=S.tasks.filter(t=>visibleTask(t)&&t.kind!=="routine");
   let ts=tasks.filter(t=>(f.status==="all"||(f.status==="todo"?["todo","doing"].includes(t.status):t.status===f.status))&&(!f.area||t.area===f.area)&&(!ql||(t.title+" "+t.notes).toLowerCase().includes(ql)));
   if(f.hideExpired) ts=ts.filter(t=>!t.due_at||Date.parse(t.due_at)>=Date.now()||t.status==="done");
   const byQuadrant=load(userKey("byQuadrant"),false);
-  const cnt=k=>tasks.filter(t=>k==="todo"?["todo","doing"].includes(t.status):t.status===k).length;
   ts.sort(f.sort==="due"?((a,b)=>(a.due_at?Date.parse(a.due_at):Infinity)-(b.due_at?Date.parse(b.due_at):Infinity)):
     ((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)));
+  return `<p class="list-count">${ts.length} / ${tasks.length} 件 · ${f.status==="all"?"所有状态":STATUS.find(([key])=>key===f.status)?.[1]||"待办"}${f.area?" · "+esc(f.area):""}</p>
+    ${byQuadrant&&ts.length?quadrantGrid(ts.sort(taskOrder)):`<div class="list">${ts.length?ts.map(t=>`<button class="row${t.status==="done"?" done":""}" data-act="edit" data-id="${t.id}">${areaDot(t.area)}<span class="t">${esc(t.title)}</span><span class="faint">${esc(dueText(t)||(t.plan_date?t.plan_date.slice(5).replace("-","/"):""))}</span></button>`).join(""):listEmpty(tasks.length,"没有符合筛选条件的任务。可调整搜索或筛选。","这里还没有任务。点「新建」添加一件。")}</div>`}`;
+}
+
+function refreshTaskSearch(){
+  const tasks=allTasks();
+  $("#all-results").innerHTML=allResults(tasks);
+  for(const [status,label] of STATUS){
+    $(`[data-act="fstatus"][data-v="${status}"]`).textContent=`${label} ${taskStatusCount(tasks,status)}`;
+  }
+  const home=$(".desktop-home");
+  if(home) home.innerHTML=homeView()+pageEdge("home");
+  void paintReminder();
+}
+
+function allView(){
+  const f=S.all, tasks=allTasks(), byQuadrant=load(userKey("byQuadrant"),false);
   return `<div class="top"><button class="iconbtn" data-act="home">‹ 返回</button><h1 class="date view-heading">全部任务</h1><button class="btn primary small" data-act="new">+ 新建</button></div>
     ${pageNote("all")}
     <div class="chips">${actionButton("projects","项目")}${actionButton("routines","每日例行")}${actionButton("wishes","心愿单")}${actionButton("task-import","导入")}</div>
     <div class="search"><input class="f" id="allq" placeholder="搜索" value="${esc(f.q)}" aria-label="搜索任务"></div>
     ${viewDetails("all-filters","筛选与排序",`
-    <div class="chips" role="group" aria-label="状态"><button class="chip" data-act="fstatus" data-v="all" aria-pressed="${f.status==="all"}">所有状态</button>${STATUS.map(([k,l])=>`<button class="chip" data-act="fstatus" data-v="${k}" aria-pressed="${f.status===k}">${l} ${cnt(k)}</button>`).join("")}</div>
+    <div class="chips" role="group" aria-label="状态"><button class="chip" data-act="fstatus" data-v="all" aria-pressed="${f.status==="all"}">所有状态</button>${STATUS.map(([k,l])=>`<button class="chip" data-act="fstatus" data-v="${k}" aria-pressed="${f.status===k}">${l} ${taskStatusCount(tasks,k)}</button>`).join("")}</div>
     <div class="chips" role="group" aria-label="类别">${colorChips("farea",CAL_AREAS,f.area,"全部类别")}</div>
     <div class="chips"><button class="chip" data-act="fsort" data-v="due" aria-pressed="${f.sort==="due"}">按截止排</button><button class="chip" data-act="fsort" data-v="new" aria-pressed="${f.sort==="new"}">最新的在前</button></div>
     <div class="chips">${actionButton("quadrants",byQuadrant?"列表视图":"四象限")}<button class="chip" data-act="filter-expired" aria-pressed="${!!f.hideExpired}">隐藏过期任务</button></div>`)}
-    <p class="list-count">${ts.length} / ${tasks.length} 件 · ${f.status==="all"?"所有状态":STATUS.find(([key])=>key===f.status)?.[1]||"待办"}${f.area?" · "+esc(f.area):""}</p>
-    ${byQuadrant&&ts.length?quadrantGrid(ts.sort(taskOrder)):`<div class="list">${ts.length?ts.map(t=>`<button class="row${t.status==="done"?" done":""}" data-act="edit" data-id="${t.id}">${areaDot(t.area)}<span class="t">${esc(t.title)}</span><span class="faint">${esc(dueText(t)||(t.plan_date?t.plan_date.slice(5).replace("-","/"):""))}</span></button>`).join(""):listEmpty(tasks.length,"没有符合筛选条件的任务。可调整搜索或筛选。","这里还没有任务。点「新建」添加一件。")}</div>`}`;
+    <div id="all-results" class="stack">${allResults(tasks)}</div>`;
 }
 
 /* ---------- calendar: plan vs record ---------- */
@@ -6746,7 +6768,11 @@ document.addEventListener("input",ev=>{
   if(ev.target.id==="inboxq") return updateSearch(ev.target,"inboxFilter",{area:"",oldest:true});
   if(ev.target.id==="schoolq") return updateSearch(ev.target,"schoolFilter",SCHOOL_FILTER);
   if(ev.target.getAttribute("data-school-forecast")!==null) return updateSchoolForecast(ev.target);
-  if(ev.target.id==="allq"){ S.all.q=ev.target.value; save(allFilterKey(),S.all); const pos=ev.target.selectionStart; render(); const n=$("#allq"); n.focus(); n.setSelectionRange(pos,pos); }
+  if(field.id==="allq"){
+    S.all.q=field.value;
+    save(allFilterKey(),S.all);
+    $("#all-results").innerHTML=allResults(allTasks());
+  }
 });
 document.addEventListener("change",async ev=>{
   const field=ev.target;
