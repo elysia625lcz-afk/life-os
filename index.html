@@ -460,6 +460,13 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
   [data-learn-form="course-import"]{overflow-wrap:anywhere}
   [data-learn-form="course-import"] button{min-height:44px}
   [data-act="learn-course-apply"]{min-inline-size:7em}
+[data-phone-root="true"] > .top > [data-act="home"],
+[data-phone-root="true"] > .top > [data-act="return-settings"],
+.phone-embedded .home-actions,
+.phone-offline :is(#sheet,#interlude,#toast){display:none}
+.phone-embedded :is(.btn,.iconbtn,.row,.chip,summary){min-height:44px}
+.phone-embedded [data-phone-chat] .plan-chat-mobile{display:none}
+.phone-embedded [data-phone-chat] > .plan-chat{position:static;max-height:none;box-shadow:none}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -476,9 +483,15 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
 const SUPABASE_URL="https://snrlbgksmydgtwwasdgk.supabase.co";
 const SUPABASE_KEY="sb_publishable_gfZJQR2lreNoQd_gl2DHFQ_IgcNf9o4"; // publishable: safe in a browser, data is guarded by row-level security
 const AUTH_STORAGE_KEY="sb-"+new URL(SUPABASE_URL).hostname.split(".")[0]+"-auth-token";
-const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{
-  storageKey:AUTH_STORAGE_KEY,persistSession:true,autoRefreshToken:true,flowType:"pkce"
-}});
+const phone=window.lifeOSNativeWebView===true?window.lifeOSPhoneContext:null;
+const phoneBridge=window.webkit?.messageHandlers?.lifeOSAccount;
+const phoneRequest=action=>phoneBridge.postMessage(action);
+if(phone) document.body.classList.add("phone-embedded");
+const sb=phone?.legacy?null:window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,phone?{
+  accessToken:()=>phoneRequest("accessToken")
+}:{auth:{storageKey:AUTH_STORAGE_KEY,persistSession:true,autoRefreshToken:true,flowType:"pkce"}});
+const phoneRoot=phone?.page==="chat"?"cal":phone?.page;
+const ALL_FILTER={q:"",status:"todo",area:"",sort:"due"};
 
 const AREAS=[["Co-op","#378ADD"],["课程","#1D9E75"],["生活","#BA7517"],["兼职","#D85A30"],["学习","#7F77DD"],["运动","#D4537E"],["健康","#338284"],["兴趣","#A85492"],["其他","#888780"]];
 const EVENT_AREAS=[["学校","#1D9E75"],["兴趣","#A85492"],["娱乐","#378ADD"],["运动","#D4537E"],["生活","#BA7517"],["工作","#D85A30"]];
@@ -496,14 +509,17 @@ const DEFAULT_ACTIVITIES=[
 ];
 
 const S={user:null,tasks:[],acts:[],rules:[],rulesError:false,outlines:[],outlineError:false,settings:null,session:null,energy:load("energy","mid"),pick:0,view:"home",
-  all:load("allFilter",{q:"",status:"todo",area:"",sort:"due"}),cal:{day:null},rec:{},loaded:false,busy:false,revision:0};
+  all:phone?{...ALL_FILTER}:load("allFilter",{...ALL_FILTER}),cal:{day:null},rec:{},loaded:false,busy:false,revision:0};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function load(k,d){try{return JSON.parse(localStorage.getItem("los."+k))??d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem("los."+k,JSON.stringify(v));}catch(e){}}
-const userKey=k=>S.user.id+"."+k;
+const phoneRouteKey=k=>["view","panel","settingsBackView","planChatOpen"].includes(k)||
+  k.startsWith("scroll.")||k.startsWith("sheetScroll.");
+const userKey=k=>S.user.id+"."+(phone&&phoneRouteKey(k)?phone.page+".":"")+k;
+const allFilterKey=()=>phone?userKey("allFilter"):"allFilter";
 function setPick(index){S.pick=index;save(userKey("pick"),index);}
-const desktopMedia=window.matchMedia?.("(min-width: 1024px)");
+const desktopMedia=phone?null:window.matchMedia?.("(min-width: 1024px)");
 desktopMedia?.addEventListener("change",()=>{
   // Only the loaded workspace has separate desktop and mobile markup.
   if(S.user&&S.loaded) render();
@@ -1077,20 +1093,39 @@ function render(swapped=false){
     app.querySelectorAll("[data-learn-details]").forEach(rememberLearnDetails);
   }
   app.classList.remove("is-desktop");
+  if(phone){
+    app.dataset.phoneRoot=String(S.view===phoneRoot);
+    app.toggleAttribute("data-phone-chat",phone.page==="chat"&&S.view==="cal");
+  }
   if(!S.user){ stopTick(); app.innerHTML=loginView(); return; }
   if(S.accountSetup){ app.innerHTML=accountSetupView(); return; }
   if(!S.loaded){ app.innerHTML=S.loadError?`<div style="margin:auto 0;display:flex;flex-direction:column;gap:12px"><p class="note">没读到你的数据，可能是网络不稳。</p><button class="btn primary" data-act="retry">重试</button><button class="btn" data-act="logout">退出登录</button></div>`:`<p class="empty">正在读取…</p>`; return; }
-  if(S.session&&!(S.planDuringTimer&&S.view==="cal")){ app.innerHTML=timerView(); startTick(); return; }
+  if(S.session&&(!phone||S.phoneTimer)&&!(S.planDuringTimer&&S.view==="cal")){
+    app.innerHTML=timerView(); startTick(); return;
+  }
   stopTick();
   const views={all:allView,cal:calView,inbox:inboxView,projects:projectsView,routines:routineView,wishes:wishView,rules:rulesView,activities:activitiesView,school:schoolView,learning:learningView,deepSearch:deepSearchView,exercise:exerciseView};
   const desktop=!!desktopMedia?.matches, view=views[S.view];
   if(desktop) app.classList.add("is-desktop");
-  if(desktop){
+  if(phone?.page==="chat"&&S.view==="cal"){
+    app.innerHTML=planTimeline();
+  }else if(phone&&S.view==="settings"){
+    app.innerHTML='<button class="btn primary" data-act="settings">打开设置</button>';
+  }else if(desktop){
     const current=view||allView, page=view?S.view:"all";
     app.innerHTML=`<div class="desktop-grid"><div class="stack desktop-home">${homeView(swapped)}${pageEdge("home")}</div>
       <div class="stack desktop-right" data-view="${page}">${current()}${pageEdge(page)}</div></div>`;
   }else app.innerHTML=(view?view():homeView(swapped))+pageEdge(view?S.view:"home");
-  if(S.view==="cal"){
+  if(phone?.page==="chat"&&S.view==="cal"){
+    void planHistory();
+    paintPlanResults();
+    const log=$("#daily-plan-results");
+    if(log){
+      const key=userKey("planChatScroll."+planHistoryDay());
+      log.scrollTop=load(key,log.scrollHeight);
+      log.onscroll=()=>{if(log.isConnected) save(key,log.scrollTop);};
+    }
+  }else if(S.view==="cal"){
     if(!weekMode()) void planHistory();
     $("#calendar-filter").ontoggle=ev=>{
       if(ev.target.isConnected) save(userKey("calendarFilterOpen"),ev.target.open);
@@ -1243,8 +1278,11 @@ function activateOwner(owner){
   S.accountResolved=true;
   S.pick=load(userKey("pick"),0);
   S.energy=chooseEffectiveEnergy();
-  S.view=load(userKey("view"),"home");
-  S.cal.day=load(userKey("calendarDay"),null);
+  S.view=load(userKey("view"),phoneRoot||"home");
+  if(phone){
+    S.all=load(allFilterKey(),{...ALL_FILTER});
+  }
+  S.cal.day=phone?.page==="chat"?null:load(userKey("calendarDay"),null);
 }
 async function chooseRequest(action,data={}){
   const user=S.user;
@@ -3823,7 +3861,7 @@ function planFilterMarkup(){
 
 function planTimeline(){
   const active=planHistoryDay()===planToday(), busy=planBusy();
-  return `<aside class="focus daily-plan plan-chat" data-open="${load(userKey("planChatOpen"),false)}" aria-label="AI 对话">
+  return `<aside class="focus daily-plan plan-chat" data-open="${phone?.page==="chat"||load(userKey("planChatOpen"),false)}" aria-label="AI 对话">
     <div class="plan-chat-heading"><strong>AI 对话</strong><div class="plan-chat-mobile">${planBtn("chat-close","关闭")}</div></div>
     ${S.session?planBtn("timer","返回计时"):""}
     ${planFilterMarkup()}
@@ -4066,7 +4104,7 @@ async function planSettings(){
 
 async function planAction(action,el){
   if(action==="open") return planOpen();
-  if(action==="timer"){S.planDuringTimer=false;return render();}
+  if(action==="timer"){S.phoneTimer=true;S.planDuringTimer=false;return render();}
   if(["chat-open","chat-close","mobile-replan"].includes(action)){
     const open=action!=="chat-close";
     save(userKey("planChatOpen"),open);
@@ -4728,8 +4766,11 @@ async function archiveAction(action,id){
       S.offlineSigningOut=true;
       S.loaded=false;S.tasks=[];S.session=null;S.settings=null;
       try{
-        const {error:signOutError}=await sb.auth.signOut({scope:"local"});
-        if(signOutError) throw signOutError;
+        if(phone) await phoneRequest("signOut");
+        else{
+          const {error:signOutError}=await sb.auth.signOut({scope:"local"});
+          if(signOutError) throw signOutError;
+        }
         toast("账号已删除");
       }catch{
         // The Auth server may already have removed the underlying session.
@@ -4766,9 +4807,9 @@ function settingsSheet(){
     <button class="row" data-act="show-rules">规则本和记事本</button>
     <button class="row" data-act="show-activities">活动卡</button>
     <button class="row" data-act="archive-open">数据与备份</button></nav>
-    ${pwaAvailable?`<details id="offline-settings" ${load(userKey("offlineSettingsOpen"),false)?"open":""}>
-      <summary>安装与离线</summary>
-      <p class="sub">iPhone 在 Safari 的共享菜单选「添加到主屏幕」。如果看到「作为网页 App 打开」，请打开该选项。Android 在浏览器菜单选「安装应用」或「添加到主屏幕」。从图标打开后，联网登录并等任务同步。</p>
+    ${offlineAvailable?`<details id="offline-settings" ${load(userKey("offlineSettingsOpen"),false)?"open":""}>
+      <summary>${phone?"离线副本":"安装与离线"}</summary>
+      ${phone?"":`<p class="sub">iPhone 在 Safari 的共享菜单选「添加到主屏幕」。如果看到「作为网页 App 打开」，请打开该选项。Android 在浏览器菜单选「安装应用」或「添加到主屏幕」。从图标打开后，联网登录并等任务同步。</p>`}
       <label class="setting-switch"><input id="st-offline" type="checkbox" ${offlineAllowed(S.loginId)?"checked":""}>在这台设备保存离线副本</label>
       <p class="sub" role="status" id="st-offline-status">${offlineSnapshot()?"这台设备已保存任务副本。":"这台设备还没有保存任务副本。"}</p>
     </details>`:""}
@@ -4779,7 +4820,7 @@ function settingsSheet(){
     ${S.user.email?`<p class="sub">已登录 ${esc(S.user.email)}</p>`:""}
     <button class="btn" id="st-out">退出登录</button>`,{type:"settings"});
   $("#st-opening").onchange=ev=>save(openingKey,ev.target.checked);
-  if(pwaAvailable){
+  if(offlineAvailable){
     $("#offline-settings").ontoggle=ev=>{if(ev.target.isConnected) save(userKey("offlineSettingsOpen"),ev.target.open);};
     $("#st-offline").onchange=event=>{
       const enabled=event.target.checked;
@@ -5208,7 +5249,7 @@ async function readLearning(force=false){
     if(S.user===user) S.learning={data:result.data};
   }catch(e){if(S.user===user) S.learning={...S.learning,pending:null,error:true};}
   if(S.user!==user) return;
-  if(S.view==="learning"&&!S.session){
+  if(S.view==="learning"&&(!S.session||phone&&!S.phoneTimer)){
     const active=document.activeElement;
     const search=active?.id==="learn-q";
     if(search){
@@ -6472,6 +6513,7 @@ async function startSession(data,nudged=false){
       p_minutes:data.planned_min,p_task:data.task_id??null},"没开始成"):
       await q(sb.rpc("start_web_session",{p_task:data.task_id??null,p_activity:data.activity_id??null,p_min:data.planned_min}),"没开始成");
     S.session=result.session;
+    if(phone) S.phoneTimer=true;
     if(result.task){
       if(S.tasks.some(t=>t.id===result.task.id)) patchLocal(result.task.id,result.task);
       else if(result.task.status!=="dropped") S.tasks.push(result.task);
@@ -6494,9 +6536,13 @@ async function logout(){
   purgeOfflineSnapshot(S.loginId);
   try{
     await archiveDraftStorage(S.loginId,"delete").catch(()=>{});
-    const {error}=await sb.auth.signOut({scope:"local"});
-    if(error) toast("没退出登录："+error.message);
-  }finally{ if(S.user===user) S.offlineSigningOut=false; S.busy=false; }
+    if(phone) await phoneRequest("signOut");
+    else{
+      const {error}=await sb.auth.signOut({scope:"local"});
+      if(error) toast("没退出登录："+error.message);
+    }
+  }catch{toast("退出失败，请在 App 设置中重试。");}
+  finally{ if(S.user===user) S.offlineSigningOut=false; S.busy=false; }
 }
 document.addEventListener("click",async ev=>{
   if(ev.target.closest("#login-google")) return login("google");
@@ -6545,7 +6591,7 @@ document.addEventListener("click",async ev=>{
     return;
   }
   if(a==="today-more"){const key=userKey("showToday");save(key,!load(key,false));return render();}
-  if(a==="filter-expired"){S.all.hideExpired=!S.all.hideExpired;save("allFilter",S.all);return render();}
+  if(a==="filter-expired"){S.all.hideExpired=!S.all.hideExpired;save(allFilterKey(),S.all);return render();}
   if(a==="next"){ setPick(S.pick+1); render(true); $('[data-act="next"]')?.focus({preventScroll:true}); return; }
   if(a==="task-import") return taskImportSheet();
   if(a==="school") return changeView("school");
@@ -6558,7 +6604,8 @@ document.addEventListener("click",async ev=>{
   if(a.startsWith("wish-")) return wishAction(a,el.dataset.v);
   if(a.startsWith("routine-")) return routineAction(a,el.dataset.v);
   if(a.startsWith("project-")) return projectAction(a,el);
-  if(a==="all"||a==="home"||a==="inbox"||a==="projects"||a==="routines"||a==="wishes") return changeView(a);
+  if(a==="all"||a==="home"||a==="inbox"||a==="projects"||a==="routines"||a==="wishes")
+    return changeView(a==="home"&&phoneRoot?phoneRoot:a);
   if(a.startsWith("loop-")) return planAction(a.slice(5),el);
   if(a==="cal"){ S.rec={}; void planRead(); return changeView("cal"); }
   if(a.startsWith("planner-")) return plannerAction(a,el);
@@ -6588,7 +6635,7 @@ document.addEventListener("click",async ev=>{
   if(a==="show-rules"||a==="show-activities"){
     save(userKey("settingsBackView"),S.view);closeSheet();return changeView(a==="show-rules"?"rules":"activities");
   }
-  if(a==="return-settings"){changeView(load(userKey("settingsBackView"),"home"));return settingsSheet();}
+  if(a==="return-settings"){changeView(load(userKey("settingsBackView"),phoneRoot||"home"));return settingsSheet();}
   if(a.startsWith("activity-")) return activityAction(a,el.dataset.v);
   if(a.startsWith("rule-")) return ruleAction(a,el.dataset.v);
   if(a==="quadrants"){const key=userKey("byQuadrant");save(key,!load(key,false));return render();}
@@ -6622,7 +6669,7 @@ document.addEventListener("click",async ev=>{
     return;
   }
   if(a==="stop") return learnIsActive(S.session)?learningStopSheet():stopSheet();
-  if(a==="fstatus"||a==="farea"||a==="fsort"){ S.all[{fstatus:"status",farea:"area",fsort:"sort"}[a]]=el.dataset.v; save("allFilter",S.all); return render(); }
+  if(a==="fstatus"||a==="farea"||a==="fsort"){ S.all[{fstatus:"status",farea:"area",fsort:"sort"}[a]]=el.dataset.v; save(allFilterKey(),S.all); return render(); }
   if(a==="del"){ const t=S.tasks.find(x=>x.id===id); const prev=t.status;
     if(!beginWrite()) return;
     try{ await updTask(id,{status:"dropped"}); save(userKey("taskDraft."+id),null); S.projectTime=null; closeSheet(); render();
@@ -6699,7 +6746,7 @@ document.addEventListener("input",ev=>{
   if(ev.target.id==="inboxq") return updateSearch(ev.target,"inboxFilter",{area:"",oldest:true});
   if(ev.target.id==="schoolq") return updateSearch(ev.target,"schoolFilter",SCHOOL_FILTER);
   if(ev.target.getAttribute("data-school-forecast")!==null) return updateSchoolForecast(ev.target);
-  if(ev.target.id==="allq"){ S.all.q=ev.target.value; save("allFilter",S.all); const pos=ev.target.selectionStart; render(); const n=$("#allq"); n.focus(); n.setSelectionRange(pos,pos); }
+  if(ev.target.id==="allq"){ S.all.q=ev.target.value; save(allFilterKey(),S.all); const pos=ev.target.selectionStart; render(); const n=$("#allq"); n.focus(); n.setSelectionRange(pos,pos); }
 });
 document.addEventListener("change",async ev=>{
   const field=ev.target;
@@ -6757,7 +6804,7 @@ document.addEventListener("keydown",e=>{
 addEventListener("scroll",()=>{
   if(showingOffline){
     const snapshot=offlineSnapshot();
-    if(snapshot&&!offlineCallback()) save(offlineKey(snapshot,"scroll."+load(offlineKey(snapshot,"view"),"plan")),scrollY);
+    if(snapshot&&!offlineCallback()) save(offlineKey(snapshot,"scroll."+offlineView(snapshot)),scrollY);
   }else if(S.loaded&&!S.session&&!S.restoring) save(userKey("scroll."+S.view),scrollY);
 },{passive:true});
 document.addEventListener("visibilitychange",()=>{
@@ -7710,6 +7757,7 @@ const OFFLINE_SNAPSHOT="offlineSnapshot.v1";
 const OFFLINE_FILTER={q:"",area:"",status:"all",sort:"due",hideDone:false,hideExpired:false,open:true};
 const offlinePage=$("#offline-page");
 const pwaAvailable=window.top===window&&window.lifeOSNativeWebView!==true&&!!window.navigator?.serviceWorker;
+const offlineAvailable=!!phone||pwaAvailable;
 const offlineNow=()=>window.navigator?.onLine===false;
 function offlineCallback(){
   const query=new URLSearchParams(location.search), hash=new URLSearchParams(location.hash.slice(1));
@@ -7720,12 +7768,14 @@ let showingOffline=false, offlineAttempt=null, offlineViewDay=null, onlineScroll
 let eventSnapshotRequest=null;
 
 function storedLoginId(){
+  if(phone) return phone.login;
   try{return JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY))?.user?.id||null;}
   catch{return null;}
 }
 const offlineSettingKey=id=>id+".offlineEnabled";
 const offlineAllowed=id=>!!id&&load(offlineSettingKey(id),true);
 function offlineSnapshot(){
+  if(phone?.legacy&&!offlineNow()&&legacySnapshot) return legacySnapshot;
   const snapshot=load(OFFLINE_SNAPSHOT,null), id=storedLoginId();
   if(!offlineAllowed(id)||snapshot?.login!==id||!Array.isArray(snapshot.tasks)||!Number.isFinite(snapshot.savedAt)) return null;
   if(S.loginId&&(id!==S.loginId||S.accountSetup||S.accountResolved&&snapshot.owner!==S.user?.id)) return null;
@@ -7743,7 +7793,7 @@ function purgeOtherOfflineAccount(){
 }
 function offlineOwner(user){
   const id=storedLoginId();
-  return pwaAvailable&&user===S.user&&id===S.loginId&&S.accountResolved&&!S.accountSetup&&
+  return offlineAvailable&&user===S.user&&id===S.loginId&&S.accountResolved&&!S.accountSetup&&
     !S.offlineSigningOut&&offlineAllowed(id)?id:null;
 }
 function saveOfflineTasks(user){
@@ -7774,6 +7824,8 @@ function readOfflineEvents(user){
     });
 }
 const offlineKey=(snapshot,key)=>snapshot.login+".offline."+key;
+const offlineViewKey=snapshot=>offlineKey(snapshot,phone?phone.page+".view":"view");
+const offlineView=snapshot=>load(offlineViewKey(snapshot),phone?.page==="all"?"tasks":"plan");
 const offlineStatuses=[["all","全部状态"],["doing","进行中"],...STATUS];
 const offlineStatus=status=>offlineStatuses.find(([key])=>key===status)?.[1]||"";
 const offlineDue=t=>t.due_at?Date.parse(t.due_at):Infinity;
@@ -7826,28 +7878,31 @@ function offlineFilters(snapshot){
 function offlineRender(restoreScroll=false){
   const callback=offlineCallback();
   const snapshot=callback?null:offlineSnapshot(), day=today();
-  const view=snapshot?load(offlineKey(snapshot,"view"),"plan"):"plan";
+  const view=snapshot?offlineView(snapshot):"plan";
   const id=storedLoginId();
   offlineViewDay=day;
-  offlinePage.innerHTML=`<h1 class="title" id="offline-title" tabindex="-1">Life OS · 离线查看</h1>
-    <p class="sub" role="status" id="offline-connection">${offlineAttempt?"正在同步…":"离线期间可以查看本机副本。联网后可编辑和同步。"}</p>
+  const legacyOnline=phone?.legacy&&!offlineNow()&&!legacyOffline;
+  const title=legacyOnline?"Life OS · 钥匙连接":"Life OS · 离线查看";
+  const connection=legacyOnline?"设备钥匙可查看任务和当天安排。":"离线期间可以查看本机副本。联网后可编辑和同步。";
+  offlinePage.innerHTML=`<h1 class="title" id="offline-title" tabindex="-1">${title}</h1>
+    <p class="sub" role="status" id="offline-connection">${offlineAttempt?"正在同步…":connection}</p>
     <div class="chips"><button class="btn primary offline-action offline-retry" id="offline-retry" ${offlineAttempt?"disabled":""}>同步数据</button>
-    ${snapshot?'<button class="btn offline-action" id="offline-clear">清除本机副本</button>':""}</div>
+    ${snapshot&&offlineAllowed(id)?'<button class="btn offline-action" id="offline-clear">清除本机副本</button>':""}</div>
     ${snapshot?`<p class="sub">任务同步于 <time datetime="${new Date(snapshot.savedAt).toISOString()}">${esc(new Date(snapshot.savedAt).toLocaleString("zh-CN"))}</time></p>
       <div class="chips" role="group" aria-label="离线页面">
         <button class="chip" id="offline-plan" aria-pressed="${view==="plan"}">今天计划</button>
         <button class="chip" id="offline-tasks" aria-pressed="${view==="tasks"}">任务</button>
       </div>
       ${view==="tasks"?offlineFilters(snapshot):`<h2 class="label">${esc(day)} 的安排</h2>${offlinePlan(snapshot,day)}`}`:
-      `<p class="empty">${callback?"请联网重新打开登录链接。":id&&!offlineAllowed(id)?"本机离线副本已关闭，可联网后在设置中开启。":
-        "这台设备没有可用的离线副本。请联网登录，等任务同步后再离线打开。"}</p>`}`;
+      `<p class="empty">${callback?"请联网重新打开登录链接。":legacyOnline?"尚未读到设备钥匙的任务和安排。":id&&!offlineAllowed(id)?"本机离线副本已关闭，可联网后在设置中开启。":
+        "这台设备没有可用的离线副本。请联网，等任务同步后再离线打开。"}</p>`}`;
   if(!snapshot) return;
   const scrollKey=offlineKey(snapshot,"scroll."+view);
   if(restoreScroll) scrollTo(0,load(scrollKey,0));
   for(const next of ["plan","tasks"]) $("#offline-"+next).onclick=()=>{
     if(next===view) return;
     save(scrollKey,scrollY);
-    save(offlineKey(snapshot,"view"),next);
+    save(offlineViewKey(snapshot),next);
     offlineRender(true);
     $("#offline-"+next).focus({preventScroll:true});
   };
@@ -7872,8 +7927,9 @@ function offlineRender(restoreScroll=false){
   details.ontoggle=()=>{if(details.isConnected) save(key,{...OFFLINE_FILTER,...load(key,{}),open:details.open});};
 }
 function enterOffline(){
-  if(!pwaAvailable||showingOffline) return;
+  if(!offlineAvailable||showingOffline) return;
   showingOffline=true;
+  if(phone) document.body.classList.add("phone-offline");
   onlineScroll=scrollY;
   $("#app").hidden=true;
   offlinePage.hidden=false;
@@ -7884,6 +7940,7 @@ function enterOffline(){
 function leaveOffline(){
   if(!showingOffline||offlineNow()) return;
   showingOffline=false;
+  if(phone) document.body.classList.remove("phone-offline");
   offlinePage.hidden=true;
   offlinePage.innerHTML="";
   $("#app").hidden=false;
@@ -7892,11 +7949,33 @@ function leaveOffline(){
   if(!$("#sheet").hidden) sheet.focus({preventScroll:true});
 }
 function offlineReadError(error){
-  if(pwaAvailable&&(offlineNow()||((error instanceof TypeError||error?.code==="")&&
+  if(offlineAvailable&&(offlineNow()||((error instanceof TypeError||error?.code==="")&&
     /fetch|network|connection|load failed/i.test(error.message)))) enterOffline();
+}
+let legacyOffline=false, legacySnapshot=null;
+async function refreshLegacy(){
+  if(offlineAttempt||offlineNow()) return;
+  const attempt=(async()=>{
+    try{
+      const data=await phoneRequest("snapshot");
+      const now=Date.now();
+      const snapshot={login:phone.login,owner:phone.login,savedAt:now,eventsAt:now,
+        tasks:(data.tasks||[]).filter(t=>t.title).map(t=>({...t,status:t.status||"todo"})),
+        events:(data.events||[]).filter(e=>e.title&&e.start_time&&e.end_time)};
+      legacySnapshot=snapshot;
+      if(offlineAllowed(phone.login)) save(OFFLINE_SNAPSHOT,snapshot);
+      legacyOffline=false;
+    }catch{legacyOffline=true;}
+  })();
+  offlineAttempt=attempt;
+  offlineRender(true);
+  await attempt;
+  offlineAttempt=null;
+  offlineRender(true);
 }
 function retryOffline(){
   if(!showingOffline||offlineAttempt) return;
+  if(phone?.legacy&&!offlineNow()) return refreshLegacy();
   const status=$("#offline-connection"), button=$("#offline-retry");
   if(offlineNow()){
     status.textContent="设备仍未联网。连接网络后会自动同步。";
@@ -7924,10 +8003,13 @@ function retryOffline(){
   });
 }
 function installOffline(){
-  if(!pwaAvailable) return;
+  if(!offlineAvailable) return;
   purgeOtherOfflineAccount();
-  if(window.isSecureContext) navigator.serviceWorker.register("./sw.js").catch(()=>{});
-  window.addEventListener("offline",enterOffline);
+  if(window.isSecureContext) window.navigator?.serviceWorker?.register("./sw.js").catch(()=>{});
+  window.addEventListener("offline",()=>{
+    if(phone?.legacy&&showingOffline) offlineRender(true);
+    else enterOffline();
+  });
   window.addEventListener("online",retryOffline);
   window.addEventListener("storage",event=>{
     if(event.key!==null&&event.key!==AUTH_STORAGE_KEY&&event.key!=="los."+OFFLINE_SNAPSHOT&&
@@ -7943,6 +8025,7 @@ function installOffline(){
     offlineRender();
   });
   if(offlineNow()||!sb) enterOffline();
+  if(phone?.legacy) void refreshLegacy();
 }
 
 /* ---------- boot ---------- */
@@ -7964,6 +8047,7 @@ async function bootAccount(user){
       const {data,error}=await sb.rpc("lifeos_account_status");
       if(error||!data?.owner_id) throw error||new Error("missing account");
       if(S.user!==user) return;
+      if(phone&&data.owner_id!==phone.owner) throw new Error("Account changed");
       activateOwner(data.owner_id);
       if(data.needs_setup){
         S.accountSetup=true;
@@ -7990,13 +8074,14 @@ async function bootAccount(user){
     void completionSheet("surveys",null,completionLink);
     return;
   }
-  maybeOpening();
+  if(!phone) maybeOpening();
   S.restoring=true;
   scrollTo(0,load(userKey("scroll."+S.view),0));
   requestAnimationFrame(()=>{ S.restoring=false; });
   const card=new URLSearchParams(location.search).get("card"); // opened from a Shortcut nudge
   if(card){ const a=S.acts.find(x=>x.id===card); if(a) actSheet(a); else { const t=S.tasks.find(x=>x.id===card); if(t) editSheet(t); } history.replaceState(null,"",location.pathname); return; }
   const panel=load(userKey("panel"),null);
+  if(phone?.page==="settings"&&S.view==="settings"&&!panel) settingsSheet();
   if(panel?.type==="exercise"&&!S.session){
     await exRead();
     if(S.user===user&&$("#sheet").hidden) exSheet(panel.mode,panel.id,panel.value);
@@ -8019,7 +8104,7 @@ async function bootAccount(user){
     else if(learnData()) restoreLearningPanel(panel);
     else{S.learningPanelRestore=panel;void readLearning();}
   }
-  if(panel?.type==="task"&&!S.session){
+  if(panel?.type==="task"&&(!S.session||phone)){
     const task=panel.id?S.tasks.find(t=>t.id===panel.id):null;
     if(task||!panel.id) editSheet(task,panel.context);
   }
@@ -8042,7 +8127,7 @@ async function bootAccount(user){
     if(t||!panel.id) routineSheet(t);
   }
   if(panel?.type==="daily-plan-settings"&&!S.session) void planSettings();
-  if(panel?.type==="settings"&&!S.session) settingsSheet();
+  if(panel?.type==="settings"&&(!S.session||phone)) settingsSheet();
   if(panel?.type==="data-portability"&&!S.session) void archiveSettings();
   if(panel?.type==="reminder-settings"&&!S.session) reminderSettingsSheet();
   if(panel?.type==="choose-feedback"&&!S.session) chooseFeedbackSheet(panel.id);
@@ -8055,7 +8140,7 @@ async function bootAccount(user){
     if(activity) actSheet(activity);
   }
 }
-if(sb) sb.auth.onAuthStateChange((_e,session)=>{
+if(sb&&!phone) sb.auth.onAuthStateChange((_e,session)=>{
   const u=session?{...session.user}:null;
   if(_e==="INITIAL_SESSION"&&!u&&storedLoginId()) enterOffline();
   if((u?.id??null)===(S.loginId??null)) return;
@@ -8075,6 +8160,18 @@ if(sb) sb.auth.onAuthStateChange((_e,session)=>{
   if(u) setTimeout(boot,0); else render();
 });
 installOffline();
+if(phone&&sb){
+  Object.assign(S,{user:{id:phone.login,email:phone.email},loginId:phone.login});
+  void boot();
+}
+if(phone) window.lifeOSPhoneRefresh=async ()=>{
+  if(phone.legacy){ await retryOffline(); return true; }
+  if(!sb&&!offlineNow()) return false;
+  if(showingOffline){ await retryOffline(); return true; }
+  if(S.loaded) await refresh();
+  else await boot();
+  return true;
+};
 render();
 })();
 </script>
