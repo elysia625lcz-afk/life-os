@@ -462,7 +462,7 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
   [data-act="learn-course-apply"]{min-inline-size:7em}
 [data-phone-root="true"] > .top > [data-act="home"],
 [data-phone-root="true"] > .top > [data-act="return-settings"],
-.phone-embedded .home-actions,
+.phone-embedded #app:not(.is-desktop) .home-actions,
 .phone-offline :is(#sheet,#interlude,#toast){display:none}
 .phone-embedded :is(.btn,.iconbtn,.row,.chip,summary){min-height:44px}
 .phone-embedded [data-phone-chat] .plan-chat-mobile{display:none}
@@ -519,10 +519,20 @@ const phoneRouteKey=k=>["view","panel","settingsBackView","planChatOpen"].includ
 const userKey=k=>S.user.id+"."+(phone&&phoneRouteKey(k)?phone.page+".":"")+k;
 const allFilterKey=()=>phone?userKey("allFilter"):"allFilter";
 function setPick(index){S.pick=index;save(userKey("pick"),index);}
-const desktopMedia=phone?null:window.matchMedia?.("(min-width: 1024px)");
+const desktopMedia=phone&&!phone.iPad ? null : window.matchMedia?.(
+  phone?.iPad ? "(min-width: 1024px) and (orientation: landscape)" : "(min-width: 1024px)"
+);
 desktopMedia?.addEventListener("change",()=>{
-  // Only the loaded workspace has separate desktop and mobile markup.
-  if(S.user&&S.loaded) render();
+  if(!S.user||!S.loaded||showingOffline) return;
+  const offset=scrollY;
+  const search=phone?.iPad&&document.activeElement===$("#allq") ? $("#allq") : null;
+  render();
+  if(search){
+    const next=$("#allq");
+    next?.focus({preventScroll:true});
+    next?.setSelectionRange(search.selectionStart,search.selectionEnd);
+  }
+  if(phone?.iPad) scrollTo(0,offset);
 });
 
 /* ---------- time ---------- */
