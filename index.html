@@ -5,24 +5,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Life OS">
-<meta name="theme-color" content="#f7efe5">
+<meta name="theme-color" content="#f4f4f3">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <title>Life OS</title>
 <style>
 /* One screen, one decision. */
 :root{
-  --bg:#f7efe5;--card:#fffaf2;--soft:#f0e5d8;--ink:#322a36;--sub:#645664;--faint:#706272;--line:#dccabb;
-  --exercise-accent:#D4537E;--primary:#51394a;--on-primary:#fff8ec;--warn-bg:#FAEEDA;--warn:#854F0B;--bad:#A32D2D;--ok:#3B6D11;
-  --focus-ring:#245d91;--gold:#a07240;--plum:#503348;--cream:#fff6e9;--paper-shadow:0 14px 34px #4a2e3720;
+  --bg:#f4f4f3;--card:#ffffff;--soft:#ebebe9;--ink:#1c1d1f;--sub:#53565a;--faint:#53565a;--line:#d7d8da;
+  --primary:#26282a;--on-primary:#ffffff;--control:#777b80;--focus-ring:#34383d;
+  --warn-bg:#f8ede2;--warn:#773d08;--bad:#a02b32;--ok:#17643d;
+  --title-size:26px;--section-size:18px;--item-size:15px;--detail-size:13px;
+  --section-gap:16px;--section-padding:16px;--section-radius:14px;--target:44px;
+  --exercise-accent:#aa5727;--gold:var(--sub);--plum:var(--primary);--cream:var(--on-primary);
+  --paper-shadow:0 14px 34px #13151720;
   --font:-apple-system,"PingFang SC","Hiragino Sans GB","Noto Sans SC",system-ui,sans-serif;
   --serif:ui-serif,"Songti SC","STSong",Georgia,serif;
   color-scheme:light;
 }
 @media(prefers-color-scheme:dark){:root{
-  --bg:#221f37;--card:#302a44;--soft:#3b334d;--ink:#f9efe9;--sub:#d3c1d0;--faint:#c5b3c9;--line:#594b65;
-  --primary:#f3d9e2;--on-primary:#34243b;--warn-bg:#3A2A12;--warn:#F0B55A;--bad:#F09595;--ok:#97C459;
-  --focus-ring:#beddf7;--gold:#e2b582;--plum:#f2d9e4;--cream:#352840;--paper-shadow:0 14px 34px #130e2750;
+  --bg:#151617;--card:#202224;--soft:#2b2e30;--ink:#f3f4f5;--sub:#b9bdc2;--faint:#b9bdc2;--line:#43464a;
+  --primary:#edf0f2;--on-primary:#202224;--control:#858a90;--focus-ring:#c4c8ce;
+  --warn-bg:#3b2c20;--warn:#ffd19a;--bad:#ff9da2;--ok:#8ddcb0;
+  --exercise-accent:#db956e;--paper-shadow:0 14px 34px #0005;
   color-scheme:dark;
 }}
 *{box-sizing:border-box}
@@ -103,10 +108,10 @@ textarea.f{resize:vertical;min-height:70px}
 .quadrants{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .quadrant{min-width:0;overflow-wrap:anywhere;padding:12px}
 @media(max-width:460px){.quadrant .chip{padding:4px 8px}}
-progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
+progress{display:block;width:100%;accent-color:var(--primary);margin-top:5px}
 .project-child{padding:4px 0 10px;border-top:1px solid var(--line);min-width:0}
 .stack{display:flex;flex-direction:column;gap:12px;min-width:0}
-.week-grid{display:grid;gap:10px}
+.week-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .week-day{padding:12px}
 .week-item{padding:4px 0;font-size:14px}
 .week-plan{gap:4px}
@@ -116,12 +121,21 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
 .desktop-home,.desktop-right{min-width:0;position:relative}
 .desktop-right[data-view="all"] > .top > [data-act="home"]{visibility:hidden}
 .desktop-right .week-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.desktop-grid.plan-fullscreen{grid-template-columns:minmax(0,1fr)}
+.is-desktop:has(>.plan-fullscreen){max-width:none}
+.plan-fullscreen-toggle{min-width:6.5em;min-height:44px;white-space:nowrap}
+.plan-fullscreen .week-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.plan-fullscreen .week-day>.grid2{grid-template-columns:minmax(0,1fr)}
+.plan-fullscreen .week-day>.grid2>.stack{gap:4px}
+.plan-fullscreen .week-item{min-height:44px;gap:6px}
+.plan-fullscreen .week-item .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan-fullscreen .week-item .row-detail{max-width:none;white-space:nowrap}
+@media(min-width:1200px){
+  .plan-fullscreen .week-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+}
 .paper-grain{position:fixed;inset:0;width:100%;height:100%;opacity:.055;pointer-events:none;z-index:35}
-.home-top{flex-wrap:nowrap;align-items:flex-start;gap:4px 10px}
-.home-top .date{font-family:var(--serif);font-size:22px;font-weight:800}
 .home-date{display:grid;gap:2px}
 .home-date .sub{font-size:12px}
-.home-actions .iconbtn{border-bottom:1px solid var(--line);border-radius:0;padding-inline:6px}
 .page-whisper{position:relative;margin:0;padding:6px 40px 7px 10px;border-left:2px solid var(--gold);color:var(--sub);
   font:600 15px/1.5 var(--serif);letter-spacing:.04em;min-height:34px}
 .whisper-mark{position:absolute;inset:0 1px auto auto;width:30px;height:30px;color:var(--gold);opacity:.6;pointer-events:none}
@@ -133,49 +147,21 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
 [data-note-page="inbox"] .whisper-mark{right:3%;top:5px}
 [data-note-page="activities"] .whisper-mark{right:7%;top:-2px}
 [data-note-page="timer"] .whisper-mark{right:2%;top:-2px}
-.focus-hero,.timer-paper{
-  --wash-a:#f8e1c3;--wash-b:#e7cee5;--wash-c:#facfc1;--wash-ink:#37283b;--wash-mark:#895175;
-  color:var(--wash-ink);background:linear-gradient(133deg,var(--wash-a),var(--wash-b) 65%,var(--wash-c));
-  position:relative;isolation:isolate;overflow:hidden;border:1px solid #7b52643d;box-shadow:var(--paper-shadow)
-}
-[data-paper="0"]{--wash-a:#e0eef6;--wash-b:#c3d9ef;--wash-c:#e8ddf6;--wash-mark:#3b6894}
-[data-paper="1"]{--wash-a:#edf2d5;--wash-b:#c6e2d0;--wash-c:#cfe9e4;--wash-mark:#396e58}
-[data-paper="2"]{--wash-a:#f9edcb;--wash-b:#f2d7a8;--wash-c:#f7dac8;--wash-mark:#8d5d29}
-[data-paper="3"]{--wash-a:#fae9d8;--wash-b:#efcbba;--wash-c:#f5d5d4;--wash-mark:#974c3a}
-[data-paper="4"]{--wash-a:#f1e9f8;--wash-b:#dbcef2;--wash-c:#f4d6e6;--wash-mark:#785093}
-[data-paper="5"]{--wash-a:#fae9ed;--wash-b:#eecada;--wash-c:#f5d9c6;--wash-mark:#964c6b}
-[data-paper="6"]{--wash-a:#f1eadb;--wash-b:#d9dfd7;--wash-c:#e4dceb;--wash-mark:#646d68}
-@media(prefers-color-scheme:dark){
-  .focus-hero,.timer-paper{--wash-a:#3b2c43;--wash-b:#4b345b;--wash-c:#5c3c50;--wash-ink:#fff3f3;--wash-mark:#f4c6e2}
-  [data-paper="0"]{--wash-a:#26354e;--wash-b:#354870;--wash-c:#43365a;--wash-mark:#beddf7}
-  [data-paper="1"]{--wash-a:#263c3d;--wash-b:#325347;--wash-c:#364656;--wash-mark:#bae9cd}
-  [data-paper="2"]{--wash-a:#453536;--wash-b:#5b4533;--wash-c:#4d3b58;--wash-mark:#f7d8a6}
-  [data-paper="3"]{--wash-a:#4b323d;--wash-b:#623e43;--wash-c:#554057;--wash-mark:#ffd1ba}
-  [data-paper="4"]{--wash-a:#3a3057;--wash-b:#4e3b66;--wash-c:#533f60;--wash-mark:#e4cefa}
-  [data-paper="5"]{--wash-a:#44314e;--wash-b:#663b56;--wash-c:#56384a;--wash-mark:#f8cce0}
-  [data-paper="6"]{--wash-a:#353444;--wash-b:#464852;--wash-c:#494056;--wash-mark:#deddd5}
-}
-.focus-hero::before,.timer-paper::before{content:"";position:absolute;inset:-10%;z-index:-2;pointer-events:none;
-  background:radial-gradient(ellipse at 30% 65%,var(--wash-c),transparent 60%);opacity:.64;animation:paper-light 24s ease-in-out infinite alternate}
-@keyframes paper-light{from{transform:translate(-7%,-8%)}to{transform:translate(12%,5%)}}
-.paper-mark{position:absolute;z-index:-1;pointer-events:none;right:-10%;bottom:-21%;width:min(91%,420px);height:auto;opacity:.25;color:var(--wash-mark)}
-.timer-paper .paper-mark{width:min(94%,560px);right:-16%;bottom:-28%}
-.focus-hero{border-radius:28px;min-height:clamp(350px,57svh,510px);padding:clamp(18px,4.4vw,32px);gap:12px}
-.hero-label{font-size:12px;font-weight:700;letter-spacing:.1em;align-self:flex-start;padding:4px 10px;border:1px solid currentColor;border-radius:99px}
-.focus-hero .hero-title{align-self:flex-start;color:inherit;font:800 clamp(28px,5vw,34px)/1.23 var(--serif);
-  text-align:left;padding:0;border:0;background:none;max-width:100%;margin:0}
-.focus-hero .hero-copy{display:grid;gap:6px}
+.focus-hero,.timer-paper{position:relative;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.paper-mark{position:absolute;pointer-events:none;right:12px;top:12px;width:48px;height:auto;opacity:.12;color:var(--ink)}
+.focus-hero{padding:var(--section-padding);gap:12px}
+.hero-label{display:inline-flex;align-items:center;gap:6px;color:var(--sub);font-size:var(--detail-size);font-weight:600;overflow-wrap:anywhere}
+.focus-hero .hero-title{display:block;max-width:100%;text-align:start;padding:0;border:0;background:none;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.focus-hero button.hero-title:hover{text-decoration:underline;text-underline-offset:3px}
+.hero-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
 .hero-copy p{margin:0;overflow-wrap:anywhere}
-.hero-copy .title{line-height:1.23}
-.hero-reason{font-size:14px;font-weight:650}
-.hero-resume{font-size:13px}
-.hero-actions{margin-top:auto;display:grid;justify-items:center;gap:6px;padding-top:8px}
-.hero-secondary{display:flex;flex-wrap:wrap;justify-content:center;min-height:36px}
-.hero-start{display:grid;align-content:center;justify-items:center;gap:2px;width:98px;height:98px;padding:5px;border-radius:50%;
-  border:1px solid var(--cream);background:var(--plum);color:var(--cream);box-shadow:0 0 0 5px #ffffff39,0 8px 18px #33213738}
-.hero-start strong{font-size:19px;font-weight:750}
-.hero-start small{font-size:12px}
-.hero-next{border:0;background:none;color:inherit;padding:8px 12px;font-size:13px;text-underline-offset:4px;text-decoration:underline}
+.hero-reason,.hero-resume{color:var(--sub);font-size:var(--detail-size)}
+.hero-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-top:4px}
+.hero-secondary{display:flex;flex-wrap:wrap}
+.hero-start{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:8rem;width:auto}
+.hero-start small{font-size:var(--detail-size);font-weight:500}
+.hero-next{border:0;background:none;color:inherit;padding:8px 10px;font-size:var(--detail-size);text-underline-offset:4px;text-decoration:underline}
 .hero-swapped{animation:card-slide .32s ease-out both}
 @keyframes card-slide{from{transform:translateX(14px);opacity:.25}to{transform:translateX(0);opacity:1}}
 .hero-empty{justify-content:center}
@@ -193,7 +179,6 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
   border-radius:22px;box-shadow:0 4px 18px #46334212}
 @media(min-width:1024px){
   .is-desktop{padding-top:clamp(24px,4vh,46px)}
-  .focus-hero{min-height:clamp(405px,57svh,510px)}
 }
 .timer-paper{flex:1;display:flex;flex-direction:column;gap:13px;padding:clamp(18px,4vw,34px);border-radius:28px}
 .timer-paper .steps{overflow-wrap:anywhere}
@@ -207,29 +192,24 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
 .timer-paper .btn.primary{margin-top:auto;background:var(--plum);color:var(--cream)}
 @media(min-width:700px){.wrap:has(.timer-paper){max-width:760px;padding-block:32px}}
 .interlude{position:fixed;inset:0;z-index:40;display:grid;place-items:center;overflow:auto;
-  padding:18px;background:#271e3ba8;overscroll-behavior:contain}
-.interlude[data-mode="opening"]{background:linear-gradient(144deg,#fbecd3,#eacadd 62%,#dacff1)}
+  padding:18px;background:#17181bb0;overscroll-behavior:contain}
+.interlude[data-mode="opening"]{background:var(--bg)}
 .interlude-card{position:relative;isolation:isolate;display:grid;justify-items:center;align-content:center;gap:12px;border-radius:28px;
   width:min(100%,465px);min-height:min(350px,75dvh);padding:28px 20px;overflow:hidden;text-align:center;background:var(--card);
   color:var(--ink);box-shadow:var(--paper-shadow);border:1px solid var(--line)}
-[data-mode="opening"] .interlude-card{background:none;border-color:transparent;box-shadow:none;color:#422d44}
+[data-mode="opening"] .interlude-card{background:var(--bg);border-color:transparent;box-shadow:none}
 .interlude-card h2{margin:0;font:800 clamp(25px,5vw,35px)/1.35 var(--serif);overflow-wrap:anywhere}
 .interlude-mark{width:48px;height:48px;color:var(--gold)}
-[data-mode="opening"] .interlude-mark{color:#88557a}
+[data-mode="opening"] .interlude-mark{color:var(--sub)}
 .interlude-card p{margin:0;color:var(--sub)}
 .interlude-card .toast-stats{min-height:1.5em}
 .interlude-card .btn{width:auto;min-width:100px}
-[data-mode="opening"] .interlude-card .btn{background:transparent;color:inherit;border-color:#78516c}
+[data-mode="opening"] .interlude-card .btn{background:transparent;color:inherit;border-color:var(--control)}
 .interlude canvas{position:fixed;inset:0;pointer-events:none}
 .setting-switch{display:flex;align-items:center;gap:10px;font-size:15px;padding:8px 0}
 .setting-switch input{width:20px;height:20px;margin:0;accent-color:var(--primary)}
-@media(prefers-color-scheme:dark){
-  .interlude[data-mode="opening"]{background:linear-gradient(144deg,#26233f,#4c3458 70%,#583b54)}
-  [data-mode="opening"] .interlude-card,[data-mode="opening"] .interlude-mark{color:#f6dfe9}
-  [data-mode="opening"] .interlude-card .btn{border-color:#c99ab9}
-}
 @media(prefers-reduced-motion:reduce){
-  .focus-hero::before,.timer-paper::before,.hero-swapped{animation:none}
+  .hero-swapped{animation:none}
   .timer-paper .ring-fill{transition:none}
 }
 /* School assignments */
@@ -283,17 +263,14 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
 /* Learning keeps routes and source materials in the same reading column. */
 .learn-now,.learn-track,.learn-item,.learn-direction,.learn-chapter{display:flex;flex-direction:column;gap:10px;min-width:0;overflow-wrap:anywhere}
 .learn-now h2,.learn-track h2,.learn-track h3,.learn-direction h2,.learn-item p,.learn-original,.learn-recommendation p{margin:0}
-.learn-now h2{font-size:1.3rem}
-.learn-now{border-inline-start:4px solid #7f77dd}
 .learn-directions,.learn-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .learn-field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .learn-field .f{width:100%;min-width:0}
 .learn-field textarea{min-height:76px;resize:vertical}
 .learn-toolbar,.learn-materials{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .learn-toolbar .learn-field{width:110px}
-.learn-now .btn.primary{min-width:130px;min-height:40px}
+.learn-now .btn.primary{min-width:130px;min-height:var(--target)}
 .learn-recommendation{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px;justify-items:start}
-.learn-direction progress{width:100%;accent-color:#7f77dd}
 .learn-chapter summary,.learn-track summary{cursor:pointer}
 .learn-chapter summary{font-weight:650}
 .learn-chapter[open] summary{margin-bottom:10px}
@@ -315,7 +292,7 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
 .deep-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 12px; }
 .deep-fields > * { min-width: 0; }
 .deep-history-row { width: 100%; gap: 8px; text-align: start; }
-.deep-history-row[aria-pressed="true"] { box-shadow: inset 3px 0 var(--accent); }
+.deep-history-row[aria-pressed="true"] { box-shadow: inset 3px 0 var(--ink); }
 .deep-status { flex: none; white-space: nowrap; font-size: .8rem; }
 .deep-section { border-top: 1px solid var(--line); padding: 10px 0; margin-top: 5px; min-width: 0; }
 .deep-section summary { cursor: pointer; font-weight: 650; }
@@ -441,15 +418,11 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
 .offline-row .row-detail{max-width:none}
 #calendar-filter>summary{min-height:44px;align-content:center;cursor:pointer}
 .ex-filters{background:transparent;border:0;padding:0}
-.home-top{align-items:center;flex-wrap:wrap}
 .home-date{flex:1 1 9rem}
 .home-actions{flex:0 1 auto}
 .hero-label .dot{vertical-align:.05em}
 .hero-next{min-height:44px}
 @media(max-width:520px){
-  .home-top .date{font-size:20px}
-  .home-actions{width:100%;justify-content:space-between}
-  .home-actions .iconbtn{padding-inline:4px}
   .school-course{padding-inline:8px}
   .school-row{gap:4px;padding-inline:0}
   .school-row .iconbtn{padding-inline:4px}
@@ -467,6 +440,114 @@ progress{display:block;width:100%;accent-color:#378ADD;margin-top:5px}
 .phone-embedded :is(.btn,.iconbtn,.row,.chip,summary){min-height:44px}
 .phone-embedded [data-phone-chat] .plan-chat-mobile{display:none}
 .phone-embedded [data-phone-chat] > .plan-chat{position:static;max-height:none;box-shadow:none}
+.school-card-grid,.category-editor-grid{display:grid;grid-template-columns:1fr;gap:12px;min-width:0}
+.school-card-grid{grid-template-columns:minmax(0,1fr)}
+@media (orientation:landscape) and (min-width:580px){
+  .school-card-grid,.category-editor-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+}
+.school-row-course,.school-resources{display:block;overflow-wrap:anywhere}
+.school-item>.school-title{grid-column:1}
+.school-item>.school-row-course{grid-column:1;grid-row:2}
+.school-item>.school-due{grid-column:2;grid-row:1 / span 2;text-align:end}
+.school-row-course .dot{margin-inline-end:5px}
+.school-course summary{overflow-wrap:anywhere}
+.school-resources{margin-block:12px}
+.school-resources h3,.school-resources h4{margin:0}
+.category-editor-row{display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:8px;align-items:end}
+.category-editor-row input[type=color]{display:block;width:100%;min-height:44px}
+/* Page, section and item hierarchy. */
+.wrap{gap:var(--section-gap)}
+.home-date{display:grid;gap:2px}
+.home-date p{margin:0}
+.home-actions{align-items:center;gap:4px;padding-block-end:8px;border-block-end:1px solid var(--line)}
+.home-actions .iconbtn,.entry-icon,.workspace-primary,#st-save{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px
+}
+.home-actions .iconbtn{padding-inline:10px;border:0;border-radius:8px;color:var(--ink)}
+.home-actions [aria-current="page"]{background:var(--soft);text-decoration:underline;text-underline-offset:4px;font-weight:600}
+.home-actions .ui-icon,.entry-icon .ui-icon{flex-shrink:0}
+.view-heading,h1.title,.sheet h2.view-heading{font:700 var(--title-size)/1.25 var(--font);color:var(--ink);margin:0}
+.top:has(>h1){align-items:center;justify-content:flex-start;flex-wrap:wrap}
+.top:has(>h1)>h1{flex:1 0 min(10rem,100%);order:-1}
+.section-heading,.focus h2,.focus h3,.settings-section h3,.sheet h2,
+:is(.learn-now,.learn-track,.learn-direction,.school-course) h2{
+  font:600 var(--section-size)/1.35 var(--font);color:var(--ink);margin:0
+}
+.focus,.desktop-right{border:1px solid var(--line);border-radius:var(--section-radius);padding:var(--section-padding);box-shadow:none}
+.desktop-grid{grid-template-columns:minmax(275px,.75fr) minmax(0,1.65fr);gap:var(--section-gap)}
+.desktop-right{gap:var(--section-gap)}
+.desktop-right[data-view="all"]>.top>[data-act="home"]{display:none}
+.desktop-grid:not(.plan-fullscreen):has(.desktop-home .hero-start) .workspace-primary{
+  background:var(--card);color:var(--ink);border-color:var(--control)
+}
+@media(min-width:680px) and (orientation:portrait){.wrap:not(.is-desktop){max-width:680px}}
+.btn,.chip,.row,.iconbtn,.setting-switch{min-height:var(--target)}
+.btn:not(.small),.row{font-size:var(--item-size)}
+.row{font-weight:500;gap:8px}
+.btn:not(:disabled):hover,.row:hover{box-shadow:inset 0 0 0 1px var(--control)}
+.btn:not(.primary),input.f,textarea.f,select.f,.capture,.opt,.chip{border-color:var(--control)}
+button.btn,input.f,textarea.f,select.f{border-radius:8px}
+.btn.primary{font-weight:600}
+.btn :is(.ui-icon),.home-actions .ui-icon{vertical-align:-.15em}
+:is(input,textarea)::placeholder{color:var(--sub);opacity:1}
+.row .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row.done .t,.blk.plan-done b{color:var(--ok)}
+.row .item-late{color:var(--bad)}
+.chip[aria-pressed]{font-weight:500}
+.chip[aria-pressed="true"]{background:var(--soft);border-color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.row :is(.sub,.faint,.row-detail),.label{font-size:var(--detail-size);font-weight:400}
+#all-results .row:has(>.category-mark),.desktop-home .list .row:has(>.category-mark){display:grid;grid-template-columns:14px minmax(0,1fr) auto}
+#all-results .row>.faint{font-variant-numeric:tabular-nums}
+.ui-icon{display:inline-block;width:16px;height:16px;flex:none}
+.category-mark{display:inline-flex;flex:none;align-items:center;color:var(--ink)}
+.category-mark .ui-icon{width:14px;height:14px;box-shadow:inset 0 -2px var(--category-color);padding-bottom:2px}
+.chip .category-mark{vertical-align:-2px}
+.page-whisper{font:400 var(--detail-size)/1.5 var(--font);border-left-color:var(--line);letter-spacing:0;min-height:0}
+.page-edge,.whisper-mark{color:var(--sub)}
+.paper-grain{opacity:.02}
+.focus-hero .hero-copy{padding-inline-end:18px}
+.focus-hero button.hero-title{font:inherit}
+.focus-hero .hero-actions{justify-content:flex-start}
+.capture{box-shadow:none}
+.calendar-range .date{font:inherit}
+.calendar-range .section-heading{white-space:nowrap;font-variant-numeric:tabular-nums}
+.calendar-range .iconbtn{min-width:44px}
+.week-grid{gap:10px;align-items:start}
+.week-day{gap:8px;padding:10px}
+.week-day[data-today="true"]{border-block-start:3px solid var(--ink);padding-block-start:8px}
+.week-day p{margin:0}
+.week-date{justify-content:space-between;padding:4px 0;font:inherit;font-variant-numeric:tabular-nums}
+.week-date time{white-space:nowrap}
+.week-plan,.week-record,.week-day .school-calendar{min-width:0;border-block-start:1px solid var(--line);padding-block-start:7px}
+.calendar-row,.plan-fullscreen .calendar-row{
+  display:grid;grid-template-columns:5ch 14px minmax(0,1fr);gap:4px 6px;align-items:baseline;padding:5px 0
+}
+.calendar-time{font-size:var(--detail-size);font-variant-numeric:tabular-nums;color:var(--sub)}
+.calendar-item{display:grid;min-width:0;gap:2px}
+.calendar-item>:is(.t,.school-row-course){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calendar-status{color:var(--sub);font-size:var(--detail-size);line-height:1.25}
+.calendar-row.done .calendar-status,.school-submitted .school-title{color:var(--ok)}
+.calendar-row.calendar-late :is(.calendar-status,.t){color:var(--bad)}
+.calendar-row>.category-mark{align-self:start;margin-top:.3em}
+.tlhead{color:var(--ink)}
+.school-course,.school-submitted,.school-late{background:var(--card)}
+.school-row-course .category-mark{vertical-align:-2px;margin-inline-end:4px}
+.school-title{font-weight:500}
+.school-item .school-title,.school-item .school-row-course{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is(.learn-direction,.learn-track) progress{accent-color:var(--primary)}
+.settings-section{gap:8px}
+.settings-section .row .ui-icon{margin-inline-end:4px}
+.settings-section .row{padding-inline:0}
+.settings-section #st-save{width:auto;align-self:start;min-width:8em}
+#offline-settings{background:var(--card);border:1px solid var(--line);border-radius:var(--section-radius);padding:12px var(--section-padding)}
+#offline-settings summary{cursor:pointer;align-content:center;min-height:44px}
+@media(max-width:520px){
+  .focus-hero:not(.hero-empty){min-height:57svh}
+  .home-actions{justify-content:flex-start;width:auto}
+  .home-actions .iconbtn{padding-inline:6px}
+  .row .faint{max-width:12ch}
+  .week-date .ui-icon{margin-inline-end:2px}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -495,8 +576,7 @@ const ALL_FILTER={q:"",status:"todo",area:"",sort:"due"};
 
 const AREAS=[["Co-op","#378ADD"],["课程","#1D9E75"],["生活","#BA7517"],["兼职","#D85A30"],["学习","#7F77DD"],["运动","#D4537E"],["健康","#338284"],["兴趣","#A85492"],["其他","#888780"]];
 const EVENT_AREAS=[["学校","#1D9E75"],["兴趣","#A85492"],["娱乐","#378ADD"],["运动","#D4537E"],["生活","#BA7517"],["工作","#D85A30"]];
-const AREA_COLORS=new Map([...EVENT_AREAS,...AREAS]);
-const areaColor=area=>AREA_COLORS.get(area)||"#B4B2A9";
+const areaColor=area=>groupStyle(areaGroup(area));
 const ENERGY=[["high","充沛"],["mid","一般"],["low","累了"]];
 const STATUS=[["todo","待办"],["inbox","收件箱"],["someday","以后再说"],["done","已完成"]];
 const MINS=[5,10,15,20,25,30,45,60,90];
@@ -519,9 +599,9 @@ const phoneRouteKey=k=>["view","panel","settingsBackView","planChatOpen"].includ
 const userKey=k=>S.user.id+"."+(phone&&phoneRouteKey(k)?phone.page+".":"")+k;
 const allFilterKey=()=>phone?userKey("allFilter"):"allFilter";
 function setPick(index){S.pick=index;save(userKey("pick"),index);}
-const desktopMedia=phone&&!phone.iPad ? null : window.matchMedia?.(
-  phone?.iPad ? "(min-width: 1024px) and (orientation: landscape)" : "(min-width: 1024px)"
-);
+const wideLandscape="(min-width: 1024px) and (orientation: landscape)";
+const desktopMedia=phone&&!phone.iPad ? null : window.matchMedia?.(phone?.iPad?wideLandscape:"(min-width: 1024px)");
+const fullscreenMedia=phone?.iPad?desktopMedia:desktopMedia&&window.matchMedia(wideLandscape);
 desktopMedia?.addEventListener("change",()=>{
   if(!S.user||!S.loaded||showingOffline) return;
   const offset=scrollY;
@@ -534,6 +614,7 @@ desktopMedia?.addEventListener("change",()=>{
   }
   if(phone?.iPad) scrollTo(0,offset);
 });
+if(fullscreenMedia!==desktopMedia) fullscreenMedia?.addEventListener("change",paintPlanFullscreen);
 
 /* ---------- time ---------- */
 const pad=n=>String(n).padStart(2,"0");
@@ -704,6 +785,9 @@ $("#interlude").addEventListener("click",event=>{
 });
 
 /* ---------- progress from stored sessions ---------- */
+function timerIntervals(row){
+  return row.timer_segments ?? [{start:row.started_at,end:row.ended_at}];
+}
 function progressValues(){
   const day=today(), start=+dayStart(day), end=+dayStart(addDays(day,1));
   const completed=S.tasks.filter(t=>t.status==="done"&&t.done_at&&ymd(new Date(t.done_at))===day).length;
@@ -714,7 +798,7 @@ function progressValues(){
     const finish=Date.parse(row.ended_at), begin=Date.parse(row.started_at);
     if(row.outcome==="skip"||!Number.isFinite(finish)||!(finish>=begin)) continue;
     days.add(ymd(new Date(finish)));
-    ms+=Math.max(0,Math.min(finish,end)-Math.max(begin,start));
+    for(const part of timerIntervals(row)) ms+=Math.max(0,Math.min(Date.parse(part.end),end)-Math.max(Date.parse(part.start),start));
   }
   let cursor=days.has(day)?day:addDays(day,-1), streak=0;
   while(days.has(cursor)){streak++;cursor=addDays(cursor,-1);}
@@ -749,7 +833,7 @@ async function readProgress(){
     for(;;){
       const lower=addDays(upper,-32);
       for(let offset=0;;offset+=size){
-        const {data,error}=await sb.from("sessions").select("id,started_at,ended_at,outcome")
+        const {data,error}=await sb.from("sessions").select("id,started_at,ended_at,outcome"+(S.settings?.timer_segments_enabled?",timer_segments":""))
           .gte("ended_at",dayStart(lower).toISOString()).lt("ended_at",dayStart(upper).toISOString())
           .order("ended_at",{ascending:false}).order("id").range(offset,offset+size-1);
         if(S.user!==user||S.progress!==request) return;
@@ -793,7 +877,7 @@ function quadrantGrid(tasks){
   }).join("")}</div>`;
 }
 function selectedButtons(act,options,active,id,label){
-  return `<div class="chips" role="group" aria-label="${esc(label)}">${options.map(([v,l])=>`<button type="button" class="chip" data-act="${act}" data-id="${esc(id)}" data-v="${v}" aria-pressed="${v===active}">${l}</button>`).join("")}</div>`;
+  return `<div class="chips" role="group" aria-label="${esc(label)}">${options.map(([v,l,icon])=>`<button type="button" class="chip${icon?" entry-icon":""}" data-act="${act}" data-id="${esc(id)}" data-v="${v}" aria-pressed="${v===active}">${icon?uiIcon(icon):""}${l}</button>`).join("")}</div>`;
 }
 
 const TIME_OPTIONS=[[10,"10 分钟"],[20,"20 分钟"],[45,"45 分钟"],[0,"不限"]];
@@ -815,7 +899,7 @@ function rank(){
   const rules=matchingRules(now);
   const desk=chooseDevice()==="desktop", hidden=new Set(S.choose?.hidden||[]);
   const gap=recommendationGap(now);
-  const fits=(m,a)=>m>=1&&m<=600&&(gap==null||m<=gap)&&(!minutes||m<=minutes)&&(!area||area===a);
+  const fits=(m,a)=>m>=1&&m<=600&&(gap==null||m<=gap)&&(!minutes||m<=minutes)&&areaMatches(area,a);
   const wishes=[];
   for(const t of S.tasks){
     const estimate=t.est_min||25;
@@ -883,6 +967,8 @@ async function readWebPages(buildQuery){
     if(result.data.length<limit) return all;
   }
 }
+const readSchoolManifest=()=>readWebPages(()=>sb.from("school_manifest_courses").select("course_key,details").order("course_key"));
+const readSchoolLegacyFiles=()=>q(sb.rpc("web_school_legacy_files"),"旧课件暂未读到");
 const readSchoolOutlines=()=>readWebPages(()=>sb.from("course_outlines").select("*").order("course").order("category"));
 async function loadAll(){
   const user=S.user, uid=user.id, revision=S.revision;
@@ -927,8 +1013,16 @@ async function loadAll(){
   let outlines=S.outlines, outlineError=false;
   try{outlines=await readSchoolOutlines();}
   catch(e){outlineError=true;}
+  let schoolManifest=S.schoolManifestOwner===uid?S.schoolManifest:[], schoolManifestError=false;
+  let schoolLegacy=S.schoolManifestOwner===uid?S.schoolLegacy:[];
+  if(weeklyEnabled(settings)){
+    const [manifest,legacy]=await Promise.allSettled([readSchoolManifest(),readSchoolLegacyFiles()]);
+    if(manifest.status==="fulfilled") schoolManifest=manifest.value;
+    if(legacy.status==="fulfilled") schoolLegacy=legacy.value;
+    schoolManifestError=manifest.status==="rejected"||legacy.status==="rejected";
+  }
   if(S.user!==user||S.revision!==revision) return;
-  Object.assign(S,{tasks,acts,rules,rulesError,outlines,outlineError,settings,choose,energy:chooseEffectiveEnergy(choose),session:sessions[0]||null});
+  Object.assign(S,{schoolManifest,schoolLegacy,schoolManifestError,schoolManifestOwner:uid,tasks,acts,rules,rulesError,outlines,outlineError,settings,choose,energy:chooseEffectiveEnergy(choose),session:sessions[0]||null});
   S.loaded=true;
   S.lastTasksReadAt=Date.now();
   saveOfflineTasks(user);
@@ -969,6 +1063,31 @@ async function refresh(){
   }catch(e){offlineReadError(e);}
 }
 // Read just the shared timer while the page is visible. Preserve open sheets and their drafts.
+const timerDeviceKey="timer.installation";
+function timerDevice(){
+  if(phone?.timerDeviceId) return phone.timerDeviceId;
+  let id=load(timerDeviceKey,null);
+  if(!id){id=crypto.randomUUID();save(timerDeviceKey,id);}
+  return id;
+}
+function timerDeviceName(){
+  if(phone?.timerDeviceName) return phone.timerDeviceName;
+  if(phone?.iPad) return "iPad 网页";
+  if(phone) return "iPhone 网页";
+  return learnMobile()?"手机网页":"电脑网页";
+}
+const timerRemaining=(session, now=Date.now())=>
+  Date.parse(session.started_at)+session.planned_min*60000-(session.timer_paused_at?Date.parse(session.timer_paused_at):now);
+function timerStatus(session){
+  if(!session?.timer_device||session.timer_device===timerDevice()||!session.timer_device_name) return "";
+  return "在 "+session.timer_device_name+" 设备上"+(session.timer_paused_at?"已暂停":"计时中");
+}
+async function setSharedTimerPaused(session,paused){
+  await q(sb.rpc("focus_timer",{p_key:null,p_action:paused?"pause":"resume",p_data:{
+    id:session.id,request:crypto.randomUUID(),device:timerDevice(),device_name:timerDeviceName()
+  }}),"没更新计时，刷新后再试");
+  return q(sb.from("sessions").select("*").eq("id",session.id).is("ended_at",null).maybeSingle());
+}
 let timerSyncPending=false;
 async function syncSharedTimer(){
   if(showingOffline||!S.user||!S.loaded||S.busy||S.loading||S.restoring||timerSyncPending||!$("#sheet").hidden) return;
@@ -982,9 +1101,14 @@ async function syncSharedTimer(){
     if((remote?.id??null)!==(S.session?.id??null)){
       S.rec={};
       await refresh();
-    }else if(remote&&remote.planned_min!==S.session.planned_min){
+    }else if(remote){
+      const previous=S.session;
       S.session=remote;
-      startTick();
+      if(remote.timer_paused_at!==previous.timer_paused_at||remote.timer_device!==previous.timer_device){
+        render();
+      }else if(remote.planned_min!==previous.planned_min||remote.started_at!==previous.started_at){
+        startTick();
+      }
     }
   }finally{timerSyncPending=false;}
 }
@@ -1072,7 +1196,10 @@ function closeSheet(){
   syncModalInert();
   const opener=sheetOpener;
   sheetOpener=null;
-  if($("#interlude").hidden&&opener?.isConnected) opener.focus({preventScroll:true});
+  if($("#interlude").hidden&&opener?.isConnected){
+    const target=opener.closest(".desktop-home[hidden]")? $('[data-act="plan-fullscreen"]'):opener;
+    target?.focus({preventScroll:true});
+  }
   if(S.user) save(userKey("panel"),null);
 }
 $("#sheet-card").addEventListener("scroll",()=>{
@@ -1096,6 +1223,41 @@ window.lifeOSSelectPage=async (page,refreshCalendar=false)=>{
 };
 
 /* ---------- views ---------- */
+const planFullscreenKey=()=>userKey("planFullscreen");
+const planFullscreen=()=>load(planFullscreenKey(),false)===true;
+function planFullscreenButton(){
+  return desktopMedia?.matches?'<button type="button" class="iconbtn plan-fullscreen-toggle" data-act="plan-fullscreen" aria-keyshortcuts="F" hidden>全屏</button>':"";
+}
+function paintPlanFullscreen(){
+  if(!S.user||!S.loaded||showingOffline) return;
+  const enabled=planFullscreen(), settings=$("#st-plan-fullscreen");
+  if(settings) settings.checked=enabled;
+  const button=$('.desktop-right [data-act="plan-fullscreen"]');
+  if(!button) return;
+  const available=!!fullscreenMedia?.matches, active=available&&enabled;
+  const grid=button.closest(".desktop-grid"), home=grid.querySelector(".desktop-home");
+  const changed=home.hidden!==active, offset=scrollY;
+  const focusWasInHome=active&&document.activeElement?.closest(".desktop-home")===home;
+  button.hidden=!available;
+  button.textContent=active?"退出全屏":"全屏";
+  home.hidden=active;
+  if(active) grid.classList.add("plan-fullscreen");
+  else grid.classList.remove("plan-fullscreen");
+  if(focusWasInHome) button.focus({preventScroll:true});
+  if(changed) scrollTo(0,offset);
+  if(changed&&!active) void paintReminder();
+}
+function togglePlanFullscreen(){
+  const button=$('.desktop-right [data-act="plan-fullscreen"]');
+  if(!button||button.hidden) return false;
+  save(planFullscreenKey(),!planFullscreen());
+  paintPlanFullscreen();
+  return true;
+}
+addEventListener("storage",event=>{
+  if(S.user&&event.key==="los."+planFullscreenKey()) paintPlanFullscreen();
+});
+
 function render(swapped=false){
   if(showingOffline) return;
   const app=$("#app");
@@ -1128,9 +1290,10 @@ function render(swapped=false){
     app.innerHTML='<button class="btn primary" data-act="settings">打开设置</button>';
   }else if(desktop){
     const current=view||allView, page=view?S.view:"all";
-    app.innerHTML=`<div class="desktop-grid"><div class="stack desktop-home">${homeView(swapped)}${pageEdge("home")}</div>
+    app.innerHTML=`${phone?"":homeNavigation()}<div class="desktop-grid"><div class="stack desktop-home">${homeView(swapped,true)}${pageEdge("home")}</div>
       <div class="stack desktop-right" data-view="${page}">${current()}${pageEdge(page)}</div></div>`;
   }else app.innerHTML=(view?view():homeView(swapped))+pageEdge(view?S.view:"home");
+  paintPlanFullscreen();
   if(phone?.page==="chat"&&S.view==="cal"){
     void planHistory();
     paintPlanResults();
@@ -1301,7 +1464,9 @@ function activateOwner(owner){
 }
 async function chooseRequest(action,data={}){
   const user=S.user;
-  const result=await sb.rpc("choose_now",{p_key:null,p_action:action,p_data:data});
+  const p_data=action==="begin"&&S.settings?.timer_segments_enabled?
+    {...data,timer_device:timerDevice(),timer_device_name:timerDeviceName()}:data;
+  const result=await sb.rpc("choose_now",{p_key:null,p_action:action,p_data});
   if(S.user!==user||result.error||!result.data) throw result.error||new Error("Recommendation unavailable");
   return result.data;
 }
@@ -1374,7 +1539,7 @@ function reminderLock(fn){
 function paintReminder(){
   return reminderLock(()=>{
     const host=$("#home-reminder");
-    if(!host||S.session||showingOffline||window.lifeOSNativeWebView||document.visibilityState!=="visible") return;
+    if(!host||host.closest("[hidden]")||S.session||showingOffline||window.lifeOSNativeWebView||document.visibilityState!=="visible") return;
     const state=reminderState(), settings=reminderSettings(), now=new Date();
     const before=JSON.stringify(state);
     const reminder=selectReminder(reminderCandidates(settings,now),settings,now,state);
@@ -1518,7 +1683,12 @@ function chooseSettingsSheet(){
     finally{for(const field of [...fields,button]) field.disabled=false;S.busy=false;}
   };
 }
-function homeView(swapped){
+function homeNavigation(){
+  const destinations=[["home","今天"],["all","任务","全部任务"],["cal","日历"],["school","作业"],["learning","学习"],["ex-open","运动"],["settings","设置"]];
+  return `<nav class="home-actions" aria-label="主要页面">${destinations.map(([action,label,name])=>
+    `<button class="iconbtn" data-act="${action}"${name?` aria-label="${name}"`:""}${S.view===action||(action==="ex-open"&&S.view==="exercise")?' aria-current="page"':""}>${uiIcon(action)}<span>${label}</span></button>`).join("")}</nav>`;
+}
+function homeView(swapped,desktop=false){
   const d=new Date(), left=minsLeftToSleep(), ranked=rank(), open=todayOpen();
   const filter=recommendationFilter();
   const pick=ranked.length?ranked[S.pick%ranked.length]:null;
@@ -1526,12 +1696,12 @@ function homeView(swapped){
   const rest=open.filter(t=>!pick||pick.kind!=="task"||t.id!==pick.item.id).sort(taskOrder);
   const showToday=load(userKey("showToday"),false), overdue=schoolTasks().filter(t=>schoolPast(t)).length;
   return `
-  <div class="top home-top"><div class="home-date"><span class="date">周${WD[d.getDay()]} ${d.getMonth()+1}月${d.getDate()}日</span>
-    <span class="sub">${left>0?"睡前还有 "+fmtMin(left):"已经过了睡觉时间"}</span></div>
-    <span class="home-actions"><button class="iconbtn" data-act="cal" aria-label="日历">日历</button><button class="iconbtn" data-act="all" aria-label="全部任务">全部</button><button class="iconbtn school-nav" data-act="school">${SCHOOL_ICON}作业</button><button class="iconbtn" data-act="learning">学习</button><button class="iconbtn" data-act="ex-open">运动</button><button class="iconbtn" data-act="settings" aria-label="设置">设置</button></span></div>
+  ${desktop||phone?"":homeNavigation()}
+  <header class="top home-date"><h1 class="view-heading">今天</h1><p class="sub"><time datetime="${today()}">周${WD[d.getDay()]} ${d.getMonth()+1}月${d.getDate()}日</time>
+    · ${left>0?"睡前还有 "+fmtMin(left):"已经过了睡觉时间"}</p></header>
   ${pageNote("home")}
   ${pick?focusCard(pick,ranked.length,swapped):`<section class="focus focus-hero hero-empty">
-    ${mark(2,"paper-mark")}<span class="hero-label">现在做</span><h1 class="title hero-title">${S.choose?.in_event?"正在进行固定日程":"现在没有推荐"}</h1>
+    ${mark(2,"paper-mark")}<span class="hero-label">现在做</span><h2 class="section-heading hero-title">${S.choose?.in_event?"正在进行固定日程":"现在没有推荐"}</h2>
     <p class="note">${S.choose?.in_event?"这段时间已安排。可打开日历查看。":filter.minutes||filter.area?"没有符合时间和类别的建议。可以展开推荐选项调整条件。":S.choose?.gap!=null?"下一个日程前目前没有合适的建议。":inboxTasks().length?"先整理收件箱，或在下面记一件事。":"可以在下面记一件事，之后进收件箱整理。"}</p></section>`}
   <form class="capture" id="cap" autocomplete="off"><input id="capin" placeholder="记一下…（回车保存）" aria-label="记一下" value="${esc(load("capDraft",""))}"><button type="submit">记下</button></form>
   <div class="today-progress" id="today-progress">${progressMarkup()}</div>
@@ -1542,12 +1712,12 @@ function homeView(swapped){
   ${viewDetails("home-recommend","推荐选项",`
     <div class="chips" role="group" aria-label="现在的状态">${CHOOSE_ENERGY.map(([k,l])=>`<button class="chip" data-act="energy" data-v="${k}" aria-pressed="${chooseEnergy()===k}">${l}</button>`).join("")}</div>
     ${selectedButtons("recommendation-time",TIME_OPTIONS,filter.minutes,"","有多久")}
-    <div class="chips" role="group" aria-label="想做哪方面">${colorChips("recommendation-area",CAL_AREAS,filter.area,"不限类别")}</div>
+    <div class="chips" role="group" aria-label="想做哪方面">${categoryFilters("recommendation-area",filter.area,"不限类别")}</div>
     ${locationControl()}
     ${!S.choose?'<p class="sub">暂时读不到日程和睡眠，当前按手选条件推荐。</p>':""}`)}
   <div id="home-reminder" aria-live="polite"></div>
-  ${rest.length?`<div><p class="label" style="margin:0 0 4px">今天还有 ${rest.length} 件</p><div class="list">${(showToday?rest:rest.slice(0,4)).map(t=>`
-    <button class="row" data-act="edit" data-id="${t.id}">${areaDot(t.area)}<span class="t">${esc(t.title)}</span><span class="faint">${t.est_min?fmtMin(t.est_min):""}</span></button>`).join("")}</div>${rest.length>4?actionButton("today-more",showToday?"收起":"看完今天的任务"):""}</div>`:""}
+  ${rest.length?`<div><h2 class="section-heading">今天还有 ${rest.length} 件</h2><div class="list">${(showToday?rest:rest.slice(0,4)).map(t=>`
+    <button class="row" data-act="edit" data-id="${t.id}">${areaDot(t.area)}<span class="t" title="${esc(t.title)}">${esc(t.title)}</span><span class="faint">${t.est_min?fmtMin(t.est_min):""}</span></button>`).join("")}</div>${rest.length>4?actionButton("today-more",showToday?"收起":"看完今天的任务"):""}</div>`:""}
 `;
 }
 function recommendationReason(p,mins){
@@ -1567,17 +1737,17 @@ function focusCard(p,n,swapped){
   const t=p.item, isAct=p.kind==="act", mins=isAct?t.minutes:t.est_min||25;
   const index=paperIndex(t.area), steps=t.steps?.[0];
   const resume=t.next_step?"下次先"+t.next_step.replace(/^下次先/,""):t.progress_note;
-  const title=isAct?`<h1 class="title hero-title">${esc(t.title)}</h1>`:
-    `<h1 class="title"><button class="title hero-title" data-act="edit" data-id="${t.id}">${esc(t.title)}</button></h1>`;
+  const title=isAct?`<h2 class="section-heading hero-title">${esc(t.title)}</h2>`:
+    `<h2 class="section-heading"><button class="hero-title" data-act="edit" data-id="${t.id}">${esc(t.title)}</button></h2>`;
   return `<section class="focus focus-hero${swapped?" hero-swapped":""}" data-paper="${index}">
     ${mark(index,"paper-mark")}
-    <div class="hero-copy"><span class="hero-label">现在做 · <span class="dot" aria-hidden="true" style="background:${areaColor(t.area)}"></span> ${esc(t.area||(isAct?"活动卡":"其他"))}</span>
+    <div class="hero-copy"><span class="hero-label">现在做 · ${areaDot(t.area)} ${esc(categoryLabel(t.area||(isAct?"活动卡":"其他")))}</span>
       ${title}
       <p class="hero-reason">${esc(recommendationReason(p,mins))}</p>
       ${resume?`<p class="hero-resume">上次做到：${esc(resume)}</p>`:steps?`<p class="hero-resume">第一步：${esc(steps)}</p>`:""}
     </div>
     <div class="hero-actions">
-      <button class="hero-start" data-act="${isAct?"act-open":"start"}" data-id="${t.id}"><strong>${isAct?"看步骤":"开始"}</strong><small>${mins} 分钟</small></button>
+      <button class="btn primary hero-start" data-act="${isAct?"act-open":"start"}" data-id="${t.id}">${uiIcon(isAct?"learning":"start")}<strong>${isAct?"看步骤":"开始"}</strong><small>${mins} 分钟</small></button>
       <div class="hero-secondary">
         ${S.choose?`<button class="hero-next" data-act="choose-feedback" data-id="${esc(t.id)}">这次不对</button>`:""}
         ${n>1?'<button class="hero-next" data-act="next">换一件</button>':""}
@@ -1590,14 +1760,17 @@ function sessionTarget(){ const s=S.session; if(!s) return {};
   if(s.activity_id){ const a=S.acts.find(x=>x.id===s.activity_id); return {title:a?a.title:"活动",act:a}; }
   const t=S.tasks.find(x=>x.id===s.task_id); return {title:t?t.title:"任务",task:t}; }
 function timerView(){
-  const tg=sessionTarget(), index=paperIndex((tg.task||tg.act)?.area);
+  const tg=sessionTarget(), index=paperIndex((tg.task||tg.act)?.area), paused=!!S.session.timer_paused_at;
+  const remote=timerStatus(S.session);
   return `<section class="timer-paper" data-paper="${index}">${mark(index,"paper-mark")}
     <div class="top"><span class="label">正在做 ${(tg.task||tg.act)?.area?areaDot((tg.task||tg.act).area):""}</span></div>
     ${pageNote("timer")}
     <h1 class="title">${esc(tg.title)}</h1>
+    ${remote?`<p class="sub center">${esc(remote)}</p>`:""}
     <div class="ring" role="timer" aria-label="任务计时"><svg viewBox="0 0 200 200" aria-hidden="true"><circle class="ring-track" cx="100" cy="100" r="92" fill="none" stroke="var(--wash-mark)" stroke-width="8"/><circle class="ring-fill" id="arc" cx="100" cy="100" r="92" fill="none" stroke="var(--wash-mark)" stroke-width="8" stroke-linecap="round" transform="rotate(-90 100 100)" stroke-dasharray="578" stroke-dashoffset="0"/></svg>
       <div class="center"><div class="clock" id="clock">--:--</div><div class="sub" id="clocksub">还剩</div></div></div>
     <div class="chips" style="justify-content:center">${[-5,5,10].map(m=>`<button class="chip" data-act="adj" data-v="${m}" aria-label="${m>0?"增加":"减少"} ${Math.abs(m)} 分钟">${m>0?"+":"−"}${Math.abs(m)} 分</button>`).join("")}</div>
+    ${S.settings?.timer_segments_enabled?`<button class="btn" data-act="pause-timer" data-v="${paused?"resume":"pause"}">${paused?"继续":"暂停"}</button>`:""}
     ${tg.task&&(tg.task.next_step||tg.task.progress_note)?`<p class="sub center">上次做到：${esc(tg.task.next_step||tg.task.progress_note)}</p>`:""}
     ${tg.act?`<ol class="steps">${(tg.act.steps||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ol><p class="faint">${esc(tg.act.done_when)}</p>`:""}
     ${learnIsActive(S.session)?`<div class="learn-toolbar">
@@ -1611,11 +1784,11 @@ function timerView(){
 }
 let tick=0;
 function startTick(){ stopTick(); const f=()=>{ const s=S.session; if(!s) return;
-  const end=new Date(s.started_at).getTime()+s.planned_min*60000, ms=end-Date.now(), over=ms<0, a=Math.abs(ms);
+  const ms=timerRemaining(s), over=ms<0, a=Math.abs(ms);
   const c=$("#clock"), sub=$("#clocksub"), arc=$("#arc"); if(!c) return;
   c.textContent=pad(Math.floor(a/60000))+":"+pad(Math.floor(a/1000)%60);
-  const plan=$("#daily-plan-timer");if(plan) plan.hidden=!over;
-  sub.textContent=over?"超时了，想停就停":"还剩";
+  const plan=$("#daily-plan-timer");if(plan) plan.hidden=!over||!!s.timer_paused_at;
+  sub.textContent=s.timer_paused_at?"已暂停":over?"超时了，想停就停":"还剩";
   arc.setAttribute("stroke-dashoffset",String(578*(over?1:1-ms/(s.planned_min*60000))));
   arc.setAttribute("stroke",over?"var(--wash-ink)":"var(--wash-mark)"); }; f(); tick=setInterval(f,1000); }
 function stopTick(){ clearInterval(tick); }
@@ -1624,7 +1797,7 @@ const actionButton=(act,label,v="")=>`<button type="button" class="chip" data-ac
 const inboxTasks=()=>S.tasks.filter(t=>t.status==="inbox");
 function inboxView(){
   const state=load(userKey("inboxFilter"),{q:"",area:"",oldest:true});
-  const rows=inboxTasks().filter(t=>(!state.area||t.area===state.area)&&t.title.toLowerCase().includes(state.q.trim().toLowerCase()));
+  const rows=inboxTasks().filter(t=>areaMatches(state.area,t.area,t)&&t.title.toLowerCase().includes(state.q.trim().toLowerCase()));
   rows.sort((a,b)=>(state.oldest?1:-1)*(Date.parse(a.created_at)-Date.parse(b.created_at)));
   const selected=load(userKey("inboxSelected"),[]).filter(id=>rows.some(t=>t.id===id));
   const focused=rows.find(t=>t.id===load(userKey("inboxFocus"),null))||rows[0];
@@ -1632,13 +1805,40 @@ function inboxView(){
   return `<div class="top"><button class="iconbtn" data-act="home">‹ 返回</button><span class="date">收件箱 ${inboxTasks().length} 条</span></div>
     ${pageNote("inbox")}
     <input class="f" id="inboxq" aria-label="搜索收件箱" placeholder="搜索" value="${esc(state.q)}">
-    ${viewDetails("inbox-filters","筛选与排序",`<div class="chips">${colorChips("inbox-area",CAL_AREAS,state.area,"全部类别")}${actionButton("inbox-sort",state.oldest?"最早的在前":"最新的在前")}</div>`)}
+    ${viewDetails("inbox-filters","筛选与排序",`<div class="chips">${categoryFilters("inbox-area",state.area,"全部类别")}${actionButton("inbox-sort",state.oldest?"最早的在前":"最新的在前")}</div>`)}
     <p class="list-count">${rows.length} / ${inboxTasks().length} 条</p>
     ${rows.length?`<div class="list">${rows.map(t=>`<div class="row"><button type="button" class="chip" data-act="inbox-select" data-v="${t.id}" aria-label="多选 ${esc(t.title)}" aria-pressed="${selected.includes(t.id)}">✓</button><button class="row t" data-act="inbox-focus" data-v="${t.id}" aria-pressed="${focused.id===t.id}">${areaDot(t.area)}${esc(t.title)}</button></div>`).join("")}</div>
     <div class="focus"><span class="label">${selected.length?`处理选中的 ${selected.length} 条`:"正在整理"}</span>${selected.length?"":`<button class="row" data-act="edit" data-id="${focused.id}">${esc(focused.title)}</button>`}${actions}</div>`:`<p class="empty">${inboxTasks().length?"没有符合筛选条件的条目。":"收件箱整理完了。"}</p>`}`;
 }
+const UI_ICONS={
+  home:"M8 2v2m0 8v2M2 8h2m8 0h2M4 4l1 1m6 6 1 1m0-8-1 1m-6 6-1 1 M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  all:"M6 4h8M6 8h8M6 12h8M2 4l1 1 2-2M2 8l1 1 2-2M2 12l1 1 2-2",
+  cal:"M2 4h12v10H2zM2 7h12M5 2v4m6-4v4",
+  school:"M1 6l7-4 7 4-7 4zM4 8v4q4 3 8 0V8m3-2v5",
+  learning:"M8 4c-2-2-4-2-6-1v10c2-1 4-1 6 1 2-2 4-2 6-1V3c-2-1-4-1-6 1v10",
+  "ex-open":"M1 8h3l2-4 3 8 2-4h4",
+  settings:"M8 1v2m0 10v2M1 8h2m10 0h2 M13 3l-2 2m-6 6-2 2m10 0-2-2M5 5 3 3 M13 8a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z",
+  life:"M8 4v4l3 2M14 8a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z",
+  career:"M2 5h12v9H2zM5 5V2h6v3M2 8c4 2 8 2 12 0",
+  other:"M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  start:"M5 2l8 6-8 6z", plus:"M8 2v12M2 8h12", done:"M2 8l4 4 8-8",
+  back:"M10 3 5 8l5 5", next:"m6 3 5 5-5 5", search:"M10 10l4 4M11 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
+  list:"M5 4h9M5 8h9M5 12h9M2 4h.1M2 8h.1M2 12h.1",
+  person:"M2 14c0-6 12-6 12 0M11 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
+  bell:"M2 12h12l-2-3V6a4 4 0 1 0-8 0v3zM6 14q2 2 4 0",
+  drive:"M2 5h12v9H2zM2 5l2-3h8l2 3M6 11h4",
+  save:"M2 2h10l2 2v10H2zM5 2v5h6V2M5 14v-4h6v4",
+  media:"M2 3h12v10H2zM6 5l5 3-5 3z",
+  route:"M2 12q2-7 6-4t6-5M2 12v2m12-11V1",
+  folder:"M2 4h5l2 2h5v7H2z", star:"m8 2 2 4 4 .5-3 3 .8 4.5L8 12l-4 2 .8-4.5-3-3L6 6z",
+  download:"M8 2v8m-3-3 3 3 3-3M2 11v3h12v-3",
+};
+function uiIcon(key){
+  return `<svg aria-hidden="true" focusable="false" class="ui-icon" data-icon="${key}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="${UI_ICONS[key]}"/></svg>`;
+}
 function areaDot(area){
-  return `<span class="dot" style="background:${areaColor(area)}" role="img" aria-label="${esc(area||"未分类")}"></span>`;
+  const group=areaGroup(area);
+  return `<span class="category-mark" style="--category-color:${groupStyle(group)}" role="img" aria-label="${esc(categoryLabel(area))}" title="${esc(categoryLabel(area))}">${uiIcon(group)}</span>`;
 }
 function viewDetails(key, label, content){
   const name="view."+key;
@@ -1647,7 +1847,7 @@ function viewDetails(key, label, content){
 }
 const listEmpty=(filtered,filteredText,emptyText)=>`<p class="empty">${filtered?filteredText:emptyText}</p>`;
 function colorChips(act,options,active,all){
-  const chips=options.map(([v,color])=>`<button type="button" class="chip" data-act="${act}" data-v="${esc(v)}" aria-pressed="${v===active}"><span class="dot" aria-hidden="true" style="background:${color}"></span> ${esc(v)}</button>`);
+  const chips=options.map(([v])=>`<button type="button" class="chip" data-act="${act}" data-v="${esc(v)}" aria-pressed="${v===active}">${areaDot(v)} ${esc(v)}</button>`);
   if(all) chips.unshift(`<button type="button" class="chip" data-act="${act}" data-v="" aria-pressed="${!active}">${all}</button>`);
   return chips.join("");
 }
@@ -1708,11 +1908,11 @@ function projectsView(){
   const key=userKey(projectFilterName(root?.id)), filter=load(key,PROJECT_FILTER);
   if(!root){
     const all=S.tasks.filter(t=>t.kind==="project"&&visibleTask(t));
-    const items=all.filter(t=>matchesSearch(t.title,filter.q)&&(!filter.area||t.area===filter.area));
+    const items=all.filter(t=>matchesSearch(t.title,filter.q)&&areaMatches(filter.area,t.area,t));
     items.sort((a,b)=>a.title.localeCompare(b.title,"zh"));
     return `${detailNav("项目")}${pageNote("projects")}${itemSearch("projectq",filter.q,"搜索项目")}
       <button class="btn primary view-action" data-act="project-new">新建项目</button>
-      ${viewDetails("project-filters","筛选类别",`<div class="chips">${colorChips("project-area",CAL_AREAS,filter.area,"全部类别")}</div>`)}
+      ${viewDetails("project-filters","筛选类别",`<div class="chips">${categoryFilters("project-area",filter.area,"全部类别")}</div>`)}
       <p class="list-count">${items.length} / ${all.length} 个项目</p>
       <div class="list">${items.length?items.map(t=>`<button class="row" data-act="project-open" data-v="${t.id}">${areaDot(t.area)}<span class="t">${esc(t.title)}</span><span class="sub">${projectTree(t).filter(x=>x.task.status==="done").length}/${projectTree(t).length}</span></button>`).join(""):listEmpty(all.length,"没有符合筛选条件的项目。","还没有项目。可新建一个项目，再添加子任务。")}</div>`;
   }
@@ -1842,7 +2042,7 @@ async function generateRoutines(tasks,settings){
   const day=today();
   const templates=tasks.filter(t=>activeRoutine(t)&&routineDays(t).includes(isoDow(day))).sort(routineOrder);
   if(!templates.length||settings.routine_generated_day>=day) return {tasks,settings};
-  const events=await q(sb.from("events").select("*"),"没读到固定日程");
+  const events=await readPlanningEvents(settings);
   const slots=freeSlots(day,events,tasks,settings), plan=[];
   for(const t of templates){
     const start=reserveSlot(slots,t.est_min||25);
@@ -1933,7 +2133,7 @@ async function routineAction(a,v){
   if(a==="routine-skip") return changeTask(t.id,{status:"dropped"},"这次例行已跳过",{status:t.status});
   if(a==="routine-move"&&beginWrite()){
     try{
-      const events=await q(sb.from("events").select("*"),"没读到固定日程");
+      const events=await readPlanningEvents();
       const start=reserveSlot(freeSlots(today(),events,S.tasks,S.settings),t.est_min||25);
       if(start) await writePlan([{...planBaseline(t),day:today(),start}]);
       else await updTask(t.id,{plan_date:today(),plan_start:null});
@@ -1967,12 +2167,12 @@ function placeTasks(tasks,days,events,busy=S.tasks,settings=S.settings,scheduleF
 function wishView(){
   const f=load(userKey("wishFilter"),WISH_FILTER);
   const all=S.tasks.filter(t=>t.kind==="wish"&&visibleTask(t));
-  const rows=all.filter(t=>(!f.hide||t.status!=="done")&&(!f.area||f.area===t.area)&&matchesSearch(t.title,f.q)&&
+  const rows=all.filter(t=>(!f.hide||t.status!=="done")&&areaMatches(f.area,t.area,t)&&matchesSearch(t.title,f.q)&&
     (f.time==="all"||(f.time==="20"?t.est_min>0&&t.est_min<=20:f.time==="45"?t.est_min>20&&t.est_min<=45:t.est_min>45)));
   rows.sort(f.sort==="short"?(a,b)=>(a.est_min||Infinity)-(b.est_min||Infinity):projectOrder);
   return `${detailNav("心愿单")}${pageNote("wishes")}${itemSearch("wishq",f.q,"搜索心愿")}
     <button class="btn primary view-action" data-act="wish-new">新建心愿</button>
-    ${viewDetails("wishes-filters","筛选与排序",`<div class="chips">${colorChips("wish-area",CAL_AREAS,f.area,"全部类别")}</div>
+    ${viewDetails("wishes-filters","筛选与排序",`<div class="chips">${categoryFilters("wish-area",f.area,"全部类别")}</div>
     ${selectedButtons("wish-time",[["all","不限时长"],["20","20 分钟以内"],["45","21–45 分钟"],["long","45 分钟以上"]],f.time,"","估计时长")}
     ${selectedButtons("wish-hide",[[0,"显示已完成"],[1,"隐藏已完成"]],+f.hide,"","完成状态")}
     ${selectedButtons("wish-sort",[["short","短的在前"],["old","最早的在前"]],f.sort,"","排序")}`)}<p class="sub">显示 ${rows.length}/${all.length} 条</p>
@@ -1986,7 +2186,7 @@ async function wishAction(a,v){
     const t=S.tasks.find(t=>t.id===v);
     if(!t||!beginWrite()) return;
     try{
-      const events=await q(sb.from("events").select("*"),"没读到固定日程");
+      const events=await readPlanningEvents();
       const days=weekDays(today()).filter(d=>d>=today());
       const [slot]=placeTasks([t],days,events,S.tasks.filter(row=>row.id!==t.id));
       if(!slot){toast("这周没有放得下的空闲时段。");return;}
@@ -2004,13 +2204,13 @@ const taskStatusCount=(tasks,status)=>tasks.filter(t=>status==="todo"?["todo","d
 
 function allResults(tasks){
   const f=S.all, ql=f.q.trim().toLowerCase();
-  let ts=tasks.filter(t=>(f.status==="all"||(f.status==="todo"?["todo","doing"].includes(t.status):t.status===f.status))&&(!f.area||t.area===f.area)&&(!ql||(t.title+" "+t.notes).toLowerCase().includes(ql)));
+  let ts=tasks.filter(t=>(f.status==="all"||(f.status==="todo"?["todo","doing"].includes(t.status):t.status===f.status))&&areaMatches(f.area,t.area,t)&&(!ql||(t.title+" "+t.notes).toLowerCase().includes(ql)));
   if(f.hideExpired) ts=ts.filter(t=>!t.due_at||Date.parse(t.due_at)>=Date.now()||t.status==="done");
   const byQuadrant=load(userKey("byQuadrant"),false);
   ts.sort(f.sort==="due"?((a,b)=>(a.due_at?Date.parse(a.due_at):Infinity)-(b.due_at?Date.parse(b.due_at):Infinity)):
     ((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)));
-  return `<p class="list-count">${ts.length} / ${tasks.length} 件 · ${f.status==="all"?"所有状态":STATUS.find(([key])=>key===f.status)?.[1]||"待办"}${f.area?" · "+esc(f.area):""}</p>
-    ${byQuadrant&&ts.length?quadrantGrid(ts.sort(taskOrder)):`<div class="list">${ts.length?ts.map(t=>`<button class="row${t.status==="done"?" done":""}" data-act="edit" data-id="${t.id}">${areaDot(t.area)}<span class="t">${esc(t.title)}</span><span class="faint">${esc(dueText(t)||(t.plan_date?t.plan_date.slice(5).replace("-","/"):""))}</span></button>`).join(""):listEmpty(tasks.length,"没有符合筛选条件的任务。可调整搜索或筛选。","这里还没有任务。点「新建」添加一件。")}</div>`}`;
+  return `<p class="list-count">${ts.length} / ${tasks.length} 件 · ${f.status==="all"?"所有状态":STATUS.find(([key])=>key===f.status)?.[1]||"待办"}${f.area?" · "+esc(categoryFilterLabel(f.area)):""}</p>
+    ${byQuadrant&&ts.length?quadrantGrid(ts.sort(taskOrder)):`<div class="list">${ts.length?ts.map(t=>`<button class="row${t.status==="done"?" done":""}" data-act="edit" data-id="${t.id}">${areaDot(t.area)}<span class="t" title="${esc(t.title)}">${esc(t.title)}</span><span class="faint${t.status!=="done"&&t.due_at&&Date.parse(t.due_at)<Date.now()?" item-late":""}">${esc(dueText(t)||(t.plan_date?t.plan_date.slice(5).replace("-","/"):""))}</span></button>`).join(""):listEmpty(tasks.length,"没有符合筛选条件的任务。可调整搜索或筛选。","这里还没有任务。点「新建」添加一件。")}</div>`}`;
 }
 
 function refreshTaskSearch(){
@@ -2020,19 +2220,20 @@ function refreshTaskSearch(){
     $(`[data-act="fstatus"][data-v="${status}"]`).textContent=`${label} ${taskStatusCount(tasks,status)}`;
   }
   const home=$(".desktop-home");
-  if(home) home.innerHTML=homeView()+pageEdge("home");
+  if(home) home.innerHTML=homeView(false,true)+pageEdge("home");
   void paintReminder();
 }
 
 function allView(){
   const f=S.all, tasks=allTasks(), byQuadrant=load(userKey("byQuadrant"),false);
-  return `<div class="top"><button class="iconbtn" data-act="home">‹ 返回</button><h1 class="date view-heading">全部任务</h1><button class="btn primary small" data-act="new">+ 新建</button></div>
+  return `<div class="top"><button class="iconbtn" data-act="home">‹ 返回</button><h1 class="date view-heading">全部任务</h1><button class="btn primary small workspace-primary" data-act="new">${uiIcon("plus")}新建</button>${planFullscreenButton()}</div>
     ${pageNote("all")}
-    <div class="chips">${actionButton("projects","项目")}${actionButton("routines","每日例行")}${actionButton("wishes","心愿单")}${actionButton("task-import","导入")}</div>
+    <div class="chips">${[["projects","项目","folder"],["routines","每日例行","life"],["wishes","心愿单","star"],["task-import","导入","download"]].map(([action,label,icon])=>
+      `<button class="chip entry-icon" data-act="${action}">${uiIcon(icon)}${label}</button>`).join("")}</div>
     <div class="search"><input class="f" id="allq" placeholder="搜索" value="${esc(f.q)}" aria-label="搜索任务"></div>
     ${viewDetails("all-filters","筛选与排序",`
     <div class="chips" role="group" aria-label="状态"><button class="chip" data-act="fstatus" data-v="all" aria-pressed="${f.status==="all"}">所有状态</button>${STATUS.map(([k,l])=>`<button class="chip" data-act="fstatus" data-v="${k}" aria-pressed="${f.status===k}">${l} ${taskStatusCount(tasks,k)}</button>`).join("")}</div>
-    <div class="chips" role="group" aria-label="类别">${colorChips("farea",CAL_AREAS,f.area,"全部类别")}</div>
+    <div class="chips" role="group" aria-label="类别">${categoryFilters("farea",f.area,"全部类别")}</div>
     <div class="chips"><button class="chip" data-act="fsort" data-v="due" aria-pressed="${f.sort==="due"}">按截止排</button><button class="chip" data-act="fsort" data-v="new" aria-pressed="${f.sort==="new"}">最新的在前</button></div>
     <div class="chips">${actionButton("quadrants",byQuadrant?"列表视图":"四象限")}<button class="chip" data-act="filter-expired" aria-pressed="${!!f.hideExpired}">隐藏过期任务</button></div>`)}
     <div id="all-results" class="stack">${allResults(tasks)}</div>`;
@@ -2074,16 +2275,21 @@ function macScreenTimeSummary(day,record,details){
 async function loadRecord(day,keepRows=false){
   const user=S.user, started=Date.now();
   const [from,to]=calendarRange(day), si=dayStart(from).toISOString(), ei=dayStart(to).toISOString();
+  const sessionQuery=sb.from("sessions").select("*").or(`ended_at.gt.${si},ended_at.is.null`).order("started_at");
+  if(S.settings?.timer_segments_enabled) sessionQuery.or(`started_at.lt.${ei},timer_first_started_at.lt.${ei}`);
+  else sessionQuery.lt("started_at",ei);
   const request=keepRows?{...S.rec,day,loading:true,error:false}:{day,loading:true};
   S.rec=request;
   try{
-    const [usage,sessions,events,mac]=await Promise.all([
+    const [usage,sessions,events,mac,weekly]=await Promise.all([
       q(sb.from("app_usage").select("*").lt("started_at",ei).or(`ended_at.gt.${si},ended_at.is.null`).order("started_at"),"读取记录失败"),
-      q(sb.from("sessions").select("*").lt("started_at",ei).or(`ended_at.gt.${si},ended_at.is.null`).order("started_at"),"读取记录失败"),
+      q(sessionQuery,"读取记录失败"),
       readWebPages(()=>sb.from("events").select("*").order("id")),
-      loadMacScreenTime(from,to)]);
-    Object.assign(request,{usage,sessions,events,...mac});
-    saveOfflineEvents(user,events,started);
+      loadMacScreenTime(from,to),
+      readWeeklyEvents(from,to).then(rows=>({rows,error:false}),()=>({rows:[],error:true}))]);
+    Object.assign(request,{usage,sessions,events:[...events,...weekly.rows],weeklyError:weekly.error,...mac});
+    if(weeklyEnabled()) readOfflineEvents(user);
+    else saveOfflineEvents(user,events,started);
   }catch(err){ request.error=true; }
   request.loading=false;
   if(S.rec!==request) return;
@@ -2099,48 +2305,317 @@ function recordSpan(start,end,d0,d1){
 function calendarRecords(day,record){
   const d0=dayStart(day), d1=dayStart(addDays(day,1)), now=new Date();
   const rec=[], perApp=new Map(); let fun=0, work=0;
-    for(const u of (record.usage||[])){ const cap=Date.parse(u.started_at)+3*36e5, en=Math.min(u.ended_at?Date.parse(u.ended_at):+now,cap);
+    for(const u of (record.usage||[])){ const cap=u.manual_session?Infinity:Date.parse(u.started_at)+3*36e5, en=Math.min(u.ended_at?Date.parse(u.ended_at):+now,cap);
       const span=recordSpan(u.started_at,en,d0,d1); if(!span) continue;
       rec.push({...span,title:u.app,color:appColor(u.app),open:!u.ended_at&&day===today()&&now<cap});
       perApp.set(u.app,(perApp.get(u.app)||0)+span.minutes); fun+=span.minutes; }
-    for(const x of (record.sessions||[])){ const en=x.ended_at?Date.parse(x.ended_at):+now;
-      const span=recordSpan(x.started_at,en,d0,d1); if(!span) continue;
+    for(const x of (record.sessions||[])){
       const tk=S.tasks.find(t=>t.id===x.task_id), ac=S.acts.find(a=>a.id===x.activity_id);
-      rec.push({...span,title:tk?tk.title:ac?ac.title:"做事",soft:true}); work+=span.minutes; }
+      for(const part of timerIntervals(x)){
+        const span=recordSpan(part.start,part.end?Date.parse(part.end):+now,d0,d1);
+        if(!span) continue;
+        rec.push({...span,title:tk?tk.title:ac?ac.title:"做事",soft:true}); work+=span.minutes;
+      }
+    }
   return {rec,perApp,fun,work};
 }
-const CAL_AREAS=[...new Set([...AREAS,...EVENT_AREAS].map(([name])=>name))].map(name=>[name,areaColor(name)]);
+const CAL_AREAS=[...new Map([...EVENT_AREAS,...AREAS])];
+/* ---------- weekly reservations and category groups ---------- */
+const WEEKLY_AREAS=["运动","娱乐","工作","课程","其他"];
+const WEEKLY_LABELS={工作:"上班",课程:"上课"};
+const CATEGORY_DEFAULTS=[
+  ["life","生活时间","#AA5727",["工作","上班","上班时间","娱乐","娱乐时间","运动","运动时间","生活","健康"]],
+  ["learning","学习","#6C55B4",["学习","学习时间","自学","学习路线","阅读","兴趣"]],
+  ["school","学校","#19765E",["学校","课程","上课","作业","考试"]],
+  ["career","找工作","#3068A2",["Co-op","co-op","兼职","求职","找工作"]],
+  ["other","其他","#64676F",["其他"]]
+];
+const areaLabel=a=>WEEKLY_LABELS[a]||a||"其他";
+const areaConfig=()=>S.settings?.category_groups||{};
+const courseArea=a=>typeof a==="string"&&a.startsWith("course:");
+function areaGroup(area){
+  const override=areaConfig().members?.[area];
+  return CATEGORY_DEFAULTS.find(([key])=>key===override)?.[0]||
+    (courseArea(area)?"school":CATEGORY_DEFAULTS.find(([, , ,members])=>members.includes(area))?.[0])||"other";
+}
+function groupStyle(key){
+  const [,,base]=CATEGORY_DEFAULTS.find(([id])=>key===id)||CATEGORY_DEFAULTS.at(-1);
+  const color=areaConfig().groups?.[key]?.color;
+  return /^#[a-f0-9]{6}$/i.test(color)?color:base;
+}
+const categoryGroupName=(key,fallback)=>areaConfig().groups?.[key]?.name||fallback;
+const categoryFilterLabel=area=>area.startsWith("g:")?
+  categoryGroupName(area.slice(2),CATEGORY_DEFAULTS.find(([id])=>id===area.slice(2))?.[1]||"全部类别"):categoryLabel(area);
+const categoryMembers=()=>[...new Set([...CAL_AREAS.map(([a])=>a),...WEEKLY_AREAS,
+  ...S.tasks.map(t=>t.area),...(S.rec.events||[]).map(e=>e.area),...schoolTasks().map(t=>taskCategory(t)),
+  ...(S.schoolManifest||[]).map(row=>"course:"+row.course_key),...(S.schoolLegacy||[]).map(row=>"course:"+schoolManifestKey(row.course))])].filter(Boolean).sort((a,b)=>a.localeCompare(b,"zh"));
+const defaultCategoryLabel=a=>courseArea(a)?schoolCourseLabel(schoolManifest(a.slice(7))?.code||a.slice(7).toUpperCase()):areaLabel(a);
+const categoryLabel=a=>areaConfig().labels?.[a]||defaultCategoryLabel(a);
+const taskCategory=t=>{
+  const course=schoolTask(t)?schoolDisplayCourse(t):UNCLASSIFIED_COURSE;
+  return course===UNCLASSIFIED_COURSE?t.area:"course:"+schoolManifestKey(course);
+};
+function areaMatches(filter,area,task){
+  if(!filter) return true;
+  const category=task?taskCategory(task):area;
+  return filter.startsWith("g:")?areaGroup(category)===filter.slice(2):filter===category||filter===area;
+}
+function categoryFilters(act,active="",all="全部类别"){
+  if(!weeklyEnabled()) return colorChips(act,CAL_AREAS,active,all);
+  const group=active.startsWith("g:")?active.slice(2):active?areaGroup(active):"";
+  const options=CATEGORY_DEFAULTS.map(([key,label])=>`<button type="button" class="chip" data-act="${act}" data-v="g:${key}" aria-pressed="${group===key}"><span class="category-mark" style="--category-color:${groupStyle(key)}">${uiIcon(key)}</span> ${esc(categoryGroupName(key,label))}</button>`);
+  const members=group?categoryMembers().filter(a=>areaGroup(a)===group):[];
+  return `<div class="chips" role="group" aria-label="大类"><button type="button" class="chip" data-act="${act}" data-v="" aria-pressed="${!active}">${all}</button>${options.join("")}</div>
+    ${members.length?viewDetails("categories."+act+"."+group,"小类",
+      `<div class="chips">${members.map(a=>`<button type="button" class="chip" data-act="${act}" data-v="${esc(a)}" aria-pressed="${active===a}">${areaDot(a)} ${esc(categoryLabel(a))}</button>`).join("")}</div>`):""}`;
+}
+const weeklyEnabled=(settings=S.settings)=>!!settings&&Object.hasOwn(settings,"weekly_reservations");
+const weeklyStorage=()=>S.settings?.weekly_reservations||{};
+const weeklyRules=()=>Object.entries(weeklyStorage().rules||{}).sort(([,a],[,b])=>
+  String(a.area).localeCompare(String(b.area),"zh")||String(a.start||"").localeCompare(String(b.start||"")));
+async function readWeeklyEvents(from,to,settings=S.settings){
+  if(!weeklyEnabled(settings)) return [];
+  const rows=await q(sb.rpc("web_weekly_blocks",{p_from:from,p_to:to}),"每周预留暂时读不到");
+  return rows.map(row=>({...row,title:areaLabel(row.area)+(row.kind==="quota"?" · 每周目标":""),
+    reservation:true, id:row.id+"@"+row.on_date}));
+}
+async function readPlanningEvents(settings=S.settings){
+  const day=today();
+  const [events,weekly]=await Promise.all([
+    q(sb.from("events").select("*"),"没读到固定日程"), readWeeklyEvents(day,addDays(day,8),settings)]);
+  return [...events,...weekly];
+}
+async function saveWeeklyConfig(section,before,after){
+  const field=section==="categories"?"category_groups":"weekly_reservations", user=S.user;
+  const stored=await q(sb.rpc("web_save_weekly",{p_section:section,p_before:before,p_after:after}),"设置未保存");
+  if(S.user!==user) return false;
+  if(stored===null){
+    const latest=await q(sb.from("settings").select(field).eq("user_id",user.id).single(),"设置暂时读不到");
+    S.settings={...S.settings,[field]:latest[field]};
+    throw new Error("设置在另一处更新了。请关闭后重新打开，草稿会保留。");
+  }
+  S.settings={...S.settings,[field]:stored};
+  if(section==="reservations"){
+    save(planDraftKey(),null);
+    if(S.view==="cal") void loadRecord(calendarDay(),true);
+  }
+  return true;
+}
+function weeklySettingsSheet(){
+  const rules=weeklyRules(), dates=weekDays(calendarDay());
+  const shifts=Object.entries(weeklyStorage().shifts||{}).filter(([,r])=>dates.includes(r.day))
+    .sort(([,a],[,b])=>a.day.localeCompare(b.day)||a.start.localeCompare(b.start));
+  const weekdayText=days=>(days||[]).map(day=>WEEKDAYS.find(([n])=>n===day)?.[1]).filter(Boolean).join("、");
+  openSheet(`<h2>每周固定时段</h2>
+    ${weeklyEnabled()?`<div class="stack"><p class="sub">在周模板里设置固定时间，或设每周次数，让排程找空档。</p>
+    ${actionButton("weekly-rule","加每周时段")}
+    <p class="sub">周模板 · ${rules.length} 条</p>
+    ${rules.length?`<div class="list">${rules.map(([id,r])=>`<button class="row" data-act="weekly-rule" data-v="${esc(id)}">${areaDot(r.area)}<span class="t">${esc(areaLabel(r.area))}</span><span class="sub">${r.kind==="quota"?`每周 ${esc(r.count)} 次 · 每次 ${esc(r.minutes)} 分钟`:`${esc(weekdayText(r.days))} · ${esc(r.start)}–${esc(r.end)}`}</span></button>`).join("")}</div>`:'<p class="empty">还没设固定时段。</p>'}
+    <p class="sub">这一周的上班时间 · ${dates[0].slice(5)} 至 ${dates[6].slice(5)} · ${shifts.length} 条</p>
+    ${actionButton("weekly-shift","按日期补上班时间",calendarDay())}
+    ${shifts.map(([id,r])=>`<button class="row" data-act="weekly-shift" data-v="${esc(id+"@"+r.day)}">${areaDot("工作")} ${esc(r.day)} · ${esc(r.start)}–${esc(r.end)}</button>`).join("")}</div>`
+    :'<p class="empty">同步尚未启用每周预留。</p>'}
+    ${actionButton("settings","返回设置")}`,{type:"weekly-settings"});
+}
+function weeklyCalendarHint(days,ready){
+  if(!weeklyEnabled()) return "";
+  const rules=weeklyRules();
+  const skipped=rules.flatMap(([id,r])=>days.filter(day=>r.overrides?.[day]?.skip)
+    .map(day=>actionButton("weekly-override","已跳过 "+day.slice(5)+" "+esc(areaLabel(r.area)),id+"@"+day)));
+  const missing=ready&&!S.rec.weeklyError&&days.length===7?rules.flatMap(([id,r])=>{
+    if(r.kind!=="quota"||r.from_day>days.at(-1)) return [];
+    const count=S.rec.events.filter(e=>e.reservation&&e.kind==="quota"&&e.id.startsWith(id+"@")&&days.includes(e.on_date)).length;
+    return count<r.count?[`${areaLabel(r.area)}还差 ${r.count-count} 次`]:[];
+  }):[];
+  return `${!rules.length?'<span class="sub">还没设固定时段</span>':""}${actionButton("weekly-settings",rules.length?"每周预留":"去设置")}
+    ${actionButton("weekly-shift",days.length===7?"这周上班时间":"加上班时段",calendarDay())}
+    ${S.rec.weeklyError?`<span class="sub">每周预留暂未读到。</span>${actionButton("retry-record","重试")}`:""}
+    ${skipped.join("")}${missing.length?`<p class="sub">本周空档不足 · ${esc(missing.join("、"))}</p>`:""}`;
+}
+function weeklyEdit(mode,ref=""){
+  if(!weeklyEnabled()) return weeklySettingsSheet();
+  const [id,day]=ref.split("@"), before=weeklyStorage(), rules=before.rules||{}, shifts=before.shifts||{};
+  const rule=rules[id], override=rule?.overrides?.[day], shift=shifts[id];
+  const once=mode==="override", working=mode==="shift";
+  if(once&&rule?.kind!=="fixed"||mode==="rule"&&id&&!rule||working&&day&&!shift) return weeklySettingsSheet();
+  const panel={type:"weekly-"+mode,id:ref};
+  const key=userKey("weeklyDraft."+mode+"."+ref), span=shift||override||rule;
+  const draft=load(key,{kind:rule?.kind||"fixed",area:rule?.area||"运动",days:rule?.days||[],day:day||id||calendarDay(),
+    start:span?.start||rule?.start||"",end:(span?.end||rule?.end)==="24:00"?"00:00":span?.end||rule?.end||"",count:rule?.count??"",minutes:rule?.minutes??""});
+  openSheet(`<h2>${once?"调整 "+esc(day)+" 的"+esc(areaLabel(rule.area)):working?"上班时间":"每周时段"}</h2>
+    <form id="weekly-editor" class="stack" novalidate>
+    ${working?`<label>日期<input class="f" name="day" type="date" value="${esc(draft.day)}"></label>`:""}
+    ${!working&&!once?`<label>类别<select name="area" class="f">${selectOptions(WEEKLY_AREAS.map(a=>[a,areaLabel(a)]),draft.area)}</select></label>
+      <label>安排方式<select name="kind" class="f">${selectOptions([["fixed","固定时间"],["quota","每周次数"]],draft.kind)}</select></label>
+      <div id="weekly-days" class="stack"><div class="chips">${weekdayButtons(draft.days)}</div><div class="chips">
+        <button type="button" class="chip" data-copy-days="work">复制到工作日</button>
+        <button type="button" class="chip" data-copy-days="all">复制到每天</button></div></div>`:""}
+    <div id="weekly-span" class="grid2"><label>开始<input class="f" name="start" type="time" value="${esc(draft.start)}"></label>
+      <label>结束<input class="f" name="end" type="time" value="${esc(draft.end)}"></label></div>
+    ${!working&&!once?`<div id="weekly-amount" class="grid2"><label>每周次数<input class="f" type="number" min="1" max="21" name="count" value="${esc(draft.count)}"></label>
+      <label>每次分钟<input class="f" type="number" min="5" max="480" name="minutes" value="${esc(draft.minutes)}"></label></div>`:""}
+    <p class="err" role="status"></p>
+    <div class="chips"><button class="btn primary" type="submit">保存</button>
+    ${once?'<button type="button" class="btn" data-weekly-command="skip">跳过这一天</button>':""}
+    ${once&&override?'<button type="button" class="btn" data-weekly-command="reset">恢复周模板</button>':""}
+    ${(!once&&(rule||shift))?'<button type="button" class="btn" data-weekly-command="delete">删除</button>':""}
+    <button type="button" class="btn" data-act="weekly-settings">返回每周设置</button></div></form>`,panel);
+  const form=$("#weekly-editor"), days=bindWeekdays(form,draft.days,keep);
+  function keep(){
+    for(const field of form.querySelectorAll("[name]")) draft[field.getAttribute("name")]=field.value;
+    draft.days=[...days].sort();
+    const quota=!once&&!working&&draft.kind==="quota";
+    form.querySelector("#weekly-span").hidden=quota;
+    if(!once&&!working){
+      form.querySelector("#weekly-days").hidden=quota;
+      form.querySelector("#weekly-amount").hidden=!quota;
+    }
+    save(key,draft);
+  }
+  form.oninput=form.onchange=keep;
+  form.querySelectorAll("[data-copy-days]").forEach(button=>button.onclick=()=>{
+    if(S.busy) return;
+    days.clear();WEEKDAYS.slice(0,button.dataset.copyDays==="work"?5:7).forEach(([n])=>days.add(n));
+    form.querySelectorAll("[data-weekday]").forEach(b=>b.setAttribute("aria-pressed",days.has(+b.dataset.weekday)));
+    keep();
+  });
+  form.querySelectorAll("[data-weekly-command]").forEach(button=>button.onclick=()=>commit(button.dataset.weeklyCommand));
+  form.onsubmit=e=>{e.preventDefault();void commit("save");};
+  keep();
+  async function commit(action){
+    if(S.busy) return;
+    keep();
+    const error=form.querySelector(".err"), controls=[...form.querySelectorAll("input,select,button")];
+    const quota=!working&&!once&&draft.kind==="quota";
+    const clock=/^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+    const end=draft.end==="00:00"?"24:00":draft.end;
+    const validSpan=clock.test(draft.start)&&clock.test(draft.end)&&end>draft.start;
+    if(action==="save"&&(quota?!Number.isInteger(+draft.count)||draft.count<1||draft.count>21||
+      !Number.isInteger(+draft.minutes)||draft.minutes<5||draft.minutes>480:
+      !validSpan||working&&!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(draft.day)||!working&&!once&&!days.size)){
+      error.textContent=quota?"输入 1–21 次，每次 5–480 分钟。":"确认日期或星期，结束时间要晚于开始时间。";return;
+    }
+    if(["skip","delete"].includes(action)&&!confirm(once?"只跳过这一天的预留？":"删除这个预留时段？")) return;
+    const next={...before,rules:{...rules},shifts:{...shifts}};
+    const target=working?next.shifts:next.rules, entry=(working&&!day||!id)?(draft.newId||=crypto.randomUUID()):id;
+    save(key,draft);
+    if(action==="delete") delete target[entry];
+    else if(working) target[entry]={day:draft.day,start:draft.start,end};
+    else if(once){
+      const overrides={...rule.overrides};
+      if(action==="reset") delete overrides[day];
+      else overrides[day]=action==="skip"?{skip:true}:{start:draft.start,end};
+      target[id]={...rule,overrides};
+    }else if(quota){
+      const local=new Intl.DateTimeFormat("en-CA",{timeZone:S.settings.tz||"America/Toronto",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());
+      const date=Object.fromEntries(local.map(x=>[x.type,x.value]));
+      const origin=rule?.kind==="quota"?rule:{from_day:date.year+"-"+date.month+"-"+date.day,from_min:+date.hour*60+ +date.minute+plannerLead};
+      target[entry]={kind:"quota",area:draft.area,count:+draft.count,minutes:+draft.minutes,from_day:origin.from_day,from_min:origin.from_min};
+    }else target[entry]={kind:"fixed",area:draft.area,days:draft.days,start:draft.start,end,overrides:rule?.overrides||{}};
+    if(Object.keys(next.rules).length>30){error.textContent="最多保存 30 条每周规则。";return;}
+    if(!beginWrite()) return;
+    controls.forEach(e=>e.disabled=true);
+    try{
+      if(!await saveWeeklyConfig("reservations",before,next)) return;
+      save(key,null);
+      if(S.panel===panel){if(once||working&&S.view==="cal") closeSheet();else weeklySettingsSheet();}
+      toast("预留已更新");render();
+    }catch(e){error.textContent=e.message||"预留未保存，请重试。";}
+    finally{S.busy=false;controls.forEach(e=>e.disabled=false);}
+  }
+}
+function categorySettingsSheet(){
+  const before=areaConfig(), key=userKey("categoryDraft"), draft=load(key,before), members=categoryMembers();
+  const options=CATEGORY_DEFAULTS.map(([id,label])=>[id,draft.groups?.[id]?.name||label]);
+  const panel={type:"category-settings"};
+  openSheet(`<h2>类别分组</h2>
+    ${weeklyEnabled()?`<form id="category-settings" class="stack">
+    <div class="category-editor-grid">${CATEGORY_DEFAULTS.map(([id,label,color])=>`<div class="category-editor-row">
+      <label>${esc(label)}名称<input class="f" maxlength="40" required data-group-name="${id}" value="${esc(draft.groups?.[id]?.name||label)}"></label>
+      <label>颜色<input type="color" data-group-color="${id}" value="${esc(draft.groups?.[id]?.color||color)}"></label></div>`).join("")}</div>
+    ${viewDetails("category-settings","移动小类",`<div class="category-editor-grid">${members.map(a=>`<div class="stack"><label>${esc(defaultCategoryLabel(a))}
+      <input class="f" data-category-label="${esc(a)}" maxlength="40" placeholder="自定义小类名" value="${esc(draft.labels?.[a]||"")}"></label>
+      <select class="f" aria-label="${esc(defaultCategoryLabel(a))}所属大类" data-category-member="${esc(a)}">${selectOptions(options,draft.members?.[a]||areaGroup(a))}</select></div>`).join("")}</div>`)}
+    <p class="err" role="status"></p><button class="btn primary" type="submit">保存分组</button></form>`:'<p class="empty">同步尚未启用类别分组。</p>'}
+    ${actionButton("settings","返回设置")}`,panel);
+  const form=$("#category-settings");
+  if(!form) return;
+  function read(){
+    const groups=Object.fromEntries([...form.querySelectorAll("[data-group-name]")].map(field=>[field.dataset.groupName,
+      {name:field.value.trim(),color:form.querySelector('[data-group-color="'+field.dataset.groupName+'"]').value}]));
+    const members={...draft.members,...Object.fromEntries([...form.querySelectorAll("[data-category-member]")].map(field=>
+      [field.dataset.categoryMember,field.value]))};
+    const labels={...draft.labels,...Object.fromEntries([...form.querySelectorAll("[data-category-label]")].map(field=>
+      [field.dataset.categoryLabel,field.value.trim()]))};
+    const value={groups,members,labels};
+    save(key,value);
+    return value;
+  }
+  form.oninput=form.onchange=read;
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const data=read(), error=form.querySelector(".err");
+    if(Object.values(data.groups).some(group=>!group.name)){error.textContent="请填写每个大类的名称。";return;}
+    if(!beginWrite()) return;
+    const controls=[...form.querySelectorAll("input,select,button")];
+    controls.forEach(field=>field.disabled=true);
+    try{
+      if(!await saveWeeklyConfig("categories",before,data)) return;
+      save(key,null);toast("类别分组已保存");render();
+      if(S.panel===panel) settingsSheet();
+    }catch(e){error.textContent=e.message||"分组未保存。";}
+    finally{S.busy=false;controls.forEach(field=>field.disabled=false);}
+  };
+}
+
 const CAL_FILTER={area:"",hideDone:false};
+function calendarHeading(day,week=false){
+  const date=dayStart(day), step=week?7:1;
+  const range=week?`${weekStart(day).slice(5)} 至 ${addDays(weekStart(day),6).slice(5)}`:
+    `${date.getMonth()+1}月${date.getDate()}日 周${WD[date.getDay()]}`;
+  return `<div class="top calendar-heading"><button class="iconbtn" data-act="home">‹ 返回</button><h1 class="view-heading">日历</h1>${planFullscreenButton()}</div>
+    <div class="daynav calendar-range"><button class="iconbtn" data-act="cal-day" data-v="-${step}" aria-label="前一${week?"周":"天"}">${uiIcon("back")}</button>
+    <h2 class="section-heading"><span class="date">${range}</span></h2><button class="iconbtn" data-act="cal-day" data-v="${step}" aria-label="后一${week?"周":"天"}">${uiIcon("next")}</button>
+    ${week||day!==today()?`<button class="iconbtn" data-act="cal-day" data-v="0">${week?"本周":"今天"}</button>`:""}</div>`;
+}
+function calendarRow({id,title,area,start,end,act,detail="",status="",done=false,late=false}){
+  const time=start?.slice(0,5), fullTime=time&&end?time+"–"+end.slice(0,5):time;
+  return `<button class="row week-item calendar-row${done?" done":""}${late?" calendar-late":""}" data-act="${act}" data-id="${esc(id)}">
+    <span class="calendar-time" title="${time?esc(fullTime):"未定时间"}">${time?`<time datetime="${esc(time)}">${esc(time)}</time>`:"未定"}</span>
+    ${areaDot(area)}<span class="calendar-item"><span class="t" title="${esc(title)}">${esc(title)}</span>${detail?`<span class="sub school-row-course" title="${esc(detail)}">${esc(detail)}</span>`:""}
+    ${status?`<span class="calendar-status">${esc(status)}</span>`:""}</span></button>`;
+}
 const calendarFilter=()=>load(userKey("calendarFilter"),CAL_FILTER);
-const calendarTask=(t,f)=>visibleTask(t)&&(!f.area||t.area===f.area)&&!["project","routine"].includes(t.kind)&&
+const calendarTask=(t,f)=>visibleTask(t)&&areaMatches(f.area,t.area,t)&&!["project","routine"].includes(t.kind)&&
   !["someday","inbox"].includes(t.status)&&(!f.hideDone||t.status!=="done");
 const weekMode=()=>load(userKey("calendarMode"),"day")==="week";
 const calendarRange=day=>weekMode()?[weekStart(day),addDays(weekStart(day),7)]:[day,addDays(day,1)];
 function calendarTools(){
   const f=calendarFilter();
-  return `<div class="chips">${selectedButtons("cal-mode",[["day","日视图"],["week","周视图"]],weekMode()?"week":"day","","视图")}
-    ${actionButton("event-new","加日程")}${actionButton("planner-open","帮我排")}</div>
+  return `<div class="chips">${selectedButtons("cal-mode",[["day","日视图","cal"],["week","周视图","list"]],weekMode()?"week":"day","","视图")}
+    <button class="chip entry-icon" data-act="event-new">${uiIcon("plus")}加日程</button><button class="btn primary small workspace-primary" data-act="planner-open">${uiIcon("route")}帮我排</button></div>
     <details id="calendar-filter" ${load(userKey("calendarFilterOpen"),false)?"open":""}><summary class="sub">筛选计划</summary>
-      <div class="chips" style="margin-top:8px">${colorChips("cal-area",CAL_AREAS,f.area,"全部类别")}
+      <div class="chips" style="margin-top:8px">${categoryFilters("cal-area",f.area,"全部类别")}
       <button class="chip" data-act="cal-hide" aria-pressed="${f.hideDone}">隐藏已完成</button></div></details>`;
 }
+const calendarEventAction=e=>!e.reservation?"event-edit":e.kind==="shift"?"weekly-shift":e.kind==="fixed"?"weekly-override":"weekly-settings";
 function weekView(){
   const days=weekDays(calendarDay()), record=S.rec, f=calendarFilter();
   const ready=record.day===calendarDay()&&!!record.usage&&!record.error, failed=record.day===calendarDay()&&record.error;
-  return `<div class="top"><button class="iconbtn" data-act="home">‹ 返回</button><span class="daynav"><button class="iconbtn" data-act="cal-day" data-v="-7" aria-label="前一周">‹</button><span class="date">${days[0].slice(5)} 至 ${days[6].slice(5)}</span><button class="iconbtn" data-act="cal-day" data-v="7" aria-label="后一周">›</button></span>
-    <button class="iconbtn" data-act="cal-day" data-v="0">本周</button></div>${pageNote("cal")}${calendarTools()}
+  return `${calendarHeading(calendarDay(),true)}${pageNote("cal")}${calendarTools()}<div class="chips">${weeklyCalendarHint(days,ready)}</div>
     ${failed?`<p class="sub">没读到这一周的记录。 ${actionButton("retry-record","重试")}</p>`:""}
     <div class="week-grid">${days.map(day=>{
       const planned=S.tasks.filter(t=>t.plan_date===day&&calendarTask(t,f));
-      const fixed=ready?record.events.filter(e=>eventOn(e,day)&&(!f.area||e.area===f.area)):[];
-      const items=[...planned.map(t=>({id:t.id,title:t.title,area:t.area,start:t.plan_start,act:"edit",done:t.status==="done"})),
-        ...fixed.map(e=>({id:e.id,title:e.title,area:e.area,start:e.start_time,act:"event-edit"}))];
+      const fixed=ready?record.events.filter(e=>eventOn(e,day)&&areaMatches(f.area,e.area)):[];
+      const items=[...planned.map(t=>({id:t.id,title:t.title,area:taskCategory(t),start:t.plan_start,act:"edit",done:t.status==="done"})),
+        ...fixed.map(e=>({id:e.id,title:e.title,area:e.area,start:e.start_time,end:e.end_time,act:calendarEventAction(e)}))];
       items.sort((a,b)=>(hm(a.start)??1440)-(hm(b.start)??1440));
       const {fun,work}=ready?calendarRecords(day,record):{};
-      return `<section class="focus week-day"><button class="row" data-act="cal-select-day" data-v="${day}"><strong>${day.slice(5)} 周${WD[dayStart(day).getDay()]}</strong></button>
-        <div class="grid2"><div class="stack week-plan"><span class="label">计划 · ${items.length}</span>
-        ${items.length?items.map(item=>`<button class="row week-item${item.done?" done":""}" data-act="${item.act}" data-id="${item.id}">${areaDot(item.area)}<span class="t">${esc(item.title)}</span><span class="row-detail">${item.done?"已完成":item.start?item.start.slice(0,5):"未定时间"}</span></button>`).join(""):`<span class="sub">${failed?"固定日程读取失败":!ready?"等待读取固定日程":f.area||f.hideDone?"没有符合筛选条件的安排":"没有安排"}</span>`}</div>
-        <div class="stack"><span class="label">记录</span>${ready?`<span class="sub">做事 ${fmtMin(Math.round(work))}</span><span class="sub">娱乐 ${fmtMin(Math.round(fun))}</span>${macScreenTimeSummary(day,record,false)}`:`<span class="sub">${failed?"读取失败":"正在读取…"}</span>`}</div></div>${schoolCalendar(day,f)}</section>`;
+      return `<section class="focus week-day"${day===today()?' data-today="true"':""}>
+        <h2 class="section-heading"><button class="row week-date" data-act="cal-select-day" data-v="${day}"${day===today()?' aria-current="date"':""}><time datetime="${day}">${day.slice(5)} 周${WD[dayStart(day).getDay()]}</time>${uiIcon("next")}</button></h2>
+        <div class="week-plan"><p class="label">计划 · ${items.length}</p>
+        ${items.length?items.map(item=>calendarRow({...item,status:item.done?"已完成":""})).join(""):`<p class="sub">${failed?"固定日程读取失败":!ready?"等待读取固定日程":f.area||f.hideDone?"没有符合筛选条件的安排":"没有安排"}</p>`}</div>
+        <div class="week-record"><p class="label">记录</p>${ready?`<p class="sub">做事 ${fmtMin(Math.round(work))} · 娱乐 ${fmtMin(Math.round(fun))}</p>${macScreenTimeSummary(day,record,false)}`:`<p class="sub">${failed?"读取失败":"正在读取…"}</p>`}</div>${schoolCalendar(day,f)}</section>`;
     }).join("")}</div>`;
 }
 function eventSheet(event){
@@ -2158,7 +2633,7 @@ function eventSheet(event){
   const areaOptions=EVENT_AREAS.some(([a])=>a===draft.area)?EVENT_AREAS:[...EVENT_AREAS,[draft.area,areaColor(draft.area)]];
   openSheet(`<h2>${event?"编辑日程":"加日程"}</h2><form id="event-form" class="stack">
     <label><span class="fl">日程名称</span><input class="f" id="event-title" value="${esc(draft.title)}" required maxlength="300"></label>
-    <div><p class="fl">类别</p><div class="chips">${areaOptions.map(([area,color])=>`<button class="chip" type="button" data-event-area="${esc(area)}" aria-pressed="${draft.area===area}"><span class="dot" style="background:${color}"></span> ${esc(area)}</button>`).join("")}</div></div>
+    <div><p class="fl">类别</p><div class="chips">${areaOptions.map(([area])=>`<button class="chip" type="button" data-event-area="${esc(area)}" aria-pressed="${draft.area===area}">${areaDot(area)} ${esc(categoryLabel(area))}</button>`).join("")}</div></div>
     <div class="grid2"><label><span class="fl">开始</span><input class="f" type="time" id="event-start" value="${esc(draft.start)}" required></label>
     <label><span class="fl">结束</span><input class="f" type="time" id="event-end" value="${esc(draft.end)}" required></label></div>
     <label><span class="fl">重复</span><select class="f" id="event-mode"><option value="once">一次性</option><option value="weekly" ${draft.mode==="weekly"?"selected":""}>每周重复</option></select></label>
@@ -2256,7 +2731,7 @@ function plannerSheet(force=false,scope=load(userKey("plannerScope"),"today")){
     <p class="sub">正在找空闲时间…</p><button class="btn" data-act="close-sheet">关闭</button>`,{type:"planner",scope});
   void (async()=>{
     try{
-      const events=await q(sb.from("events").select("*"),"没读到固定日程");
+      const events=await readPlanningEvents();
       if(S.planRequest!==request||$("#sheet").hidden) return;
       const days=scopeDays(scope), candidates=planCandidates(days);
       const earliest=Math.ceil((wallMinutes(new Date())+plannerLead)/5)*5;
@@ -2302,7 +2777,7 @@ async function plannerAction(a,el){
     if(v!=="swap"){row.choice=v;save(key,draft);paintPlanner(draft);return;}
     if(!beginWrite()) return;
     try{
-      const events=await q(sb.from("events").select("*"),"没读到固定日程");
+      const events=await readPlanningEvents();
       const days=scopeDays(draft.scope), used=new Set([...draft.rows.map(r=>r.id),...row.excluded]);
       const candidates=planCandidates(days).filter(t=>!used.has(t.id));
       const occupied=draft.rows.filter(r=>r!==row&&r.choice!=="no").flatMap(r=>{
@@ -2338,30 +2813,27 @@ function calView(){
   const now=new Date();
   const plan=[], unscheduled=[];
   for(const t of S.tasks){ if(t.plan_date!==day||!calendarTask(t,f)) continue;
-    if(t.plan_start){ const s=hm(t.plan_start); plan.push({s,e:s+(t.est_min||30),title:t.title,color:areaColor(t.area),id:t.id,done:t.status==="done",area:t.area}); }
+    if(t.plan_start){ const s=hm(t.plan_start); plan.push({s,e:s+(t.est_min||30),title:t.title,color:areaColor(taskCategory(t)),id:t.id,done:t.status==="done",area:categoryLabel(taskCategory(t))}); }
     else unscheduled.push(t); }
   for(const ev of (ready?record.events:[])){
     const on=eventOn(ev,day);
-    if(on&&(!f.area||ev.area===f.area)) plan.push({s:hm(ev.start_time),e:hm(ev.end_time),title:ev.title,color:areaColor(ev.area),fixed:true,id:ev.id,area:ev.area}); }
+    if(on&&areaMatches(f.area,ev.area)) plan.push({s:hm(ev.start_time),e:hm(ev.end_time),title:ev.title,color:areaColor(ev.area),fixed:true,id:ev.id,area:ev.area,act:calendarEventAction(ev)}); }
   const {rec,perApp,fun,work}=calendarRecords(day,ready?record:{});
   const all=[...plan,...rec]; const lo=Math.min(7,...all.map(b=>Math.floor(b.s/60))), hi=Math.max(24,...all.map(b=>Math.ceil(b.e/60)));
   const H=40, top=lo*60, px=m=>(m-top)/60*H, height=(hi-lo)*H;
-  const blk=b=>{const y=px(b.s), h=Math.max(16,px(b.e)-y-2); return `<${b.fixed?"button":"div"} ${b.fixed?`data-act="event-edit" data-id="${b.id}"`:""} ${b.area?`aria-label="${esc(b.title+" · "+b.area)}"`:""} class="blk${b.soft||b.fixed?" soft":""}${b.done?" plan-done":""}" style="top:${y}px;height:${h}px;${b.soft||b.fixed?"":"--block-color:"+b.color}${b.fixed?";box-shadow:inset 3px 0 0 "+b.color:""}"><b>${esc(b.title)}${b.open?" · 进行中":b.done?" · 已完成":""}</b>${h>30?`<span>${pad(Math.floor(b.s/60)%24)}:${pad(b.s%60)}–${pad(Math.floor(b.e/60)%24)}:${pad(b.e%60)} · ${Math.round(b.minutes??b.e-b.s)} 分</span>`:""}</${b.fixed?"button":"div"}>`;};
+  const blk=b=>{const y=px(b.s), h=Math.max(16,px(b.e)-y-2); return `<${b.fixed?"button":"div"} ${b.fixed?`data-act="${b.act}" data-id="${esc(b.id)}"`:""} ${b.area?`aria-label="${esc(b.title+" · "+b.area)}"`:""} class="blk${b.soft||b.fixed?" soft":""}${b.done?" plan-done":""}" style="top:${y}px;height:${h}px;${b.soft||b.fixed?"":"--block-color:"+b.color}${b.fixed?";box-shadow:inset 3px 0 0 "+b.color:""}"><b>${esc(b.title)}${b.open?" · 进行中":b.done?" · 已完成":""}</b>${h>30?`<span>${pad(Math.floor(b.s/60)%24)}:${pad(b.s%60)}–${pad(Math.floor(b.e/60)%24)}:${pad(b.e%60)} · ${Math.round(b.minutes??b.e-b.s)} 分</span>`:""}</${b.fixed?"button":"div"}>`;};
   let hrs=""; for(let h=lo+1;h<hi;h++) hrs+=`<span style="top:${(h-lo)*H}px">${pad(h%24)}:00</span>`;
   const nowM=wallMinutes(now), showNow=day===today()&&nowM>=top&&nowM<=hi*60;
-  const dd=dayStart(day);
-  return `<div class="top"><button class="iconbtn" data-act="home">‹ 返回</button>
-      <span class="daynav"><button class="iconbtn" data-act="cal-day" data-v="-1" aria-label="前一天">‹</button><span class="date">${dd.getMonth()+1}月${dd.getDate()}日 周${WD[dd.getDay()]}</span><button class="iconbtn" data-act="cal-day" data-v="1" aria-label="后一天">›</button></span>
-      ${day!==today()?`<button class="iconbtn" data-act="cal-day" data-v="0">今天</button>`:"<span></span>"}</div>
+  return `${calendarHeading(day)}
     ${pageNote("cal")}
-    ${calendarTools()}
+    ${calendarTools()}<div class="chips">${weeklyCalendarHint([day],ready)}</div>
     <div class="plan-chat-mobile chips">${planBtn("chat-open","AI 对话")}
       <span id="daily-plan-mobile-reminder">${planMobileReminder()}</span></div>
     <div class="plan-columns">
     ${planTimeline()}
-    <div class="plan-calendar stack"><div class="sum">${ready?`<span>娱乐 <b>${fmtMin(Math.round(fun))}</b></span>${[...perApp].sort((a,b)=>b[1]-a[1]).map(([a,m])=>`<span><i class="dot" style="background:${appColor(a)}"></i>${esc(a)} ${Math.round(m)} 分</span>`).join("")}<span>做事 <b>${fmtMin(Math.round(work))}</b></span>`:failed?`<span class="sub">没读到这一天的记录。</span><button class="btn small" data-act="retry-record">重试</button>`:`<span class="sub">正在读取这一天的记录…</span>`}</div>
+    <div class="plan-calendar stack"><div class="sum">${ready?`<span>娱乐 <b>${fmtMin(Math.round(fun))}</b></span>${[...perApp].sort((a,b)=>b[1]-a[1]).map(([a,m])=>`<span><i class="dot" style="background:${areaColor("娱乐")}"></i>${esc(a)} ${Math.round(m)} 分</span>`).join("")}<span>做事 <b>${fmtMin(Math.round(work))}</b></span>`:failed?`<span class="sub">没读到这一天的记录。</span><button class="btn small" data-act="retry-record">重试</button>`:`<span class="sub">正在读取这一天的记录…</span>`}</div>
     ${ready?macScreenTimeSummary(day,record,true):""}
-    ${unscheduled.length?`<div><p class="label" style="margin:0 0 4px">计划了、没定时间</p><div class="list">${unscheduled.map(t=>`<button class="row${t.status==="done"?" done":""}" data-act="edit" data-id="${t.id}">${areaDot(t.area)}<span class="t">${esc(t.title)}</span><span class="faint">${t.status==="done"?"已完成":t.est_min?fmtMin(t.est_min):""}</span></button>`).join("")}</div></div>`:""}
+    ${unscheduled.length?`<div><p class="label" style="margin:0 0 4px">计划了、没定时间</p><div class="list">${unscheduled.map(t=>`<button class="row${t.status==="done"?" done":""}" data-act="edit" data-id="${t.id}">${areaDot(t.area)}<span class="t" title="${esc(t.title)}">${esc(t.title)}</span><span class="faint">${t.status==="done"?"已完成":t.est_min?fmtMin(t.est_min):""}</span></button>`).join("")}</div></div>`:""}
     ${schoolCalendar(day,f)}
     ${ready&&!plan.length&&!unscheduled.length?`<p class="empty">${f.area||f.hideDone?"没有符合筛选条件的计划。":"这一天没有排入日历的任务或固定日程。可加日程或点「帮我排」。"}</p>`:""}
     <div class="tlhead"><span></span><span>计划</span><span>记录</span></div>
@@ -2375,6 +2847,217 @@ function calView(){
 
 /* ---------- school assignments ---------- */
 const UNCLASSIFIED_COURSE="未分类课程";
+/* ---------- imported school course information ---------- */
+const SCHOOL_FILE_TYPES=["Course Outline","Lecture","Lab Report","Lab Note","External Resources","Component Manual","Other"];
+function schoolManifestCode(value){
+  const name=schoolName(value,"课程代码"), code=courseCode(name.toUpperCase());
+  return code?.index===0?(code[1]+"-"+code[2]).toUpperCase():name;
+}
+const schoolManifestKey=course=>schoolKey(schoolManifestCode(course));
+const schoolManifest=course=>(S.schoolManifest||[]).find(row=>row.course_key===schoolManifestKey(course))?.details;
+const schoolFileKey=f=>JSON.stringify([f.type,schoolKey(f.title),f.type==="Course Outline"?null:f.week||null,f.filled]);
+function schoolCourseLabel(course){
+  const data=schoolManifest(course);
+  if(!data) return course;
+  return data.name&&schoolKey(data.name)!==schoolKey(data.code)?
+    (schoolKey(data.name).startsWith(schoolKey(data.code)+" ")?data.name:data.code+" "+data.name):data.code;
+}
+const optionalSchoolText=(value,label,max)=>value==null||value===""?undefined:schoolName(value,label,max);
+function schoolSourcePercent(value,label){
+  const percent=typeof value==="string"&&/^[0-9]+(?:[.][0-9]+)?%$/.test(value.trim())?Number(value.trim().slice(0,-1)):value;
+  return schoolNumber(percent,label);
+}
+function schoolSourceUrl(value){
+  if(value==null||value==="") return undefined;
+  if(!learnRemote(value)) throw new Error("资料链接须以 http 或 https 开头。");
+  return value;
+}
+function schoolManifestPlan(source){
+  if(new TextEncoder().encode(source).length>3000000) throw new Error("清单超过 3 MB，请按课程分批。");
+  const data=schoolImportObject(JSON.parse(source),"课程清单");
+  const courses=new Map();
+  for(const raw of schoolImportList(data.courses,"courses")){
+    const row=schoolImportObject(raw,"课程"), code=schoolManifestCode(row.course_code??row.code??row.course), key=schoolKey(code);
+    const prior=courses.get(key)||{code,grades:{},announcements:{},files:{}};
+    const name=optionalSchoolText(row.course_name??row.name??row.title,"课程名称",240);
+    const rawCourse=row.course||"";
+    const inlineName=typeof rawCourse==="string"&&courseCode(rawCourse)?.index===0?
+      rawCourse.slice(courseCode(rawCourse)[0].length).replace(/^[\s:：–—-]+/,""):"";
+    if(name||inlineName) prior.name=name||inlineName;
+    const teacher=optionalSchoolText(row.instructor??row.teacher,"老师",240);
+    if(teacher) prior.teacher=teacher;
+    const gradeItems=Array.isArray(row.grades)?row.grades:row.grades?.items??row.assignments??[];
+    const percent=row.current_grade_percent??row.grade_percent??row.current_grade??row.grades?.current_percent;
+    if(percent!=null) prior.percent=schoolSourcePercent(percent,"目前成绩");
+    function merge(field,identity,item){
+      const entries=prior[field];
+      Object.defineProperty(entries,identity,{value:{...Object.hasOwn(entries,identity)?entries[identity]:{},...item},
+        enumerable:true,writable:true,configurable:true});
+    }
+    for(const rawGrade of schoolImportList(gradeItems,"grades")){
+      const grade=schoolImportObject(rawGrade,"成绩"), title=schoolName(grade.title??grade.name,"成绩项",300);
+      const earned=grade.score??grade.earned;
+      const possible=grade.score_max??grade.max_score??grade.possible;
+      const score_max=possible==null?undefined:schoolNumber(possible,"满分",Number.MAX_SAFE_INTEGER,Number.MIN_VALUE);
+      const score=earned==null?undefined:schoolNumber(earned,"得分",score_max??Number.MAX_SAFE_INTEGER);
+      const percent=grade.percent??grade.percentage;
+      const status=optionalSchoolText(grade.status,"成绩状态",80);
+      const item={title,status,due:schoolImportDate(grade.due_at??grade.due)??undefined,
+        submitted:typeof grade.submitted==="boolean"?grade.submitted:undefined,
+        score:score??undefined,score_max:score_max??undefined,
+        graded:grade.graded===true||status?.toLowerCase()==="graded"?true:undefined,
+        percent:percent!=null?schoolSourcePercent(percent,"项目成绩"):undefined};
+      merge("grades",String(grade.id??grade.item_id??schoolMatchKey(title)),JSON.parse(JSON.stringify(item)));
+    }
+    for(const rawAnnouncement of schoolImportList(row.announcements??[],"announcements")){
+      const entry=schoolImportObject(rawAnnouncement,"公告");
+      const title=schoolName(entry.title??entry.name,"公告标题",300);
+      const date=schoolImportDate(entry.published_at??entry.date??entry.posted_at)??undefined;
+      const body=optionalSchoolText(entry.body??entry.text??entry.content,"公告正文",12000);
+      const url=schoolSourceUrl(entry.source_url??entry.url);
+      merge("announcements",String(entry.id??entry.announcement_id??(schoolKey(title)+"|"+(date||""))),
+        JSON.parse(JSON.stringify({title,date,body,url})));
+    }
+    for(const rawFile of schoolImportList(row.items??row.files??[],"items")){
+      const file=schoolImportObject(rawFile,"课件"), title=schoolName(file.title,"课件名称",240);
+      const type=SCHOOL_FILE_TYPES.find(type=>schoolKey(type)===schoolKey(String(file.type??"Other")))||"Other";
+      const local_path=file.local_path==null?undefined:file.local_path;
+      if(local_path&&!learnLocal(local_path)) throw new Error("课件本机地址格式无效。");
+      const source_url=schoolSourceUrl(file.source_url), drive_url=schoolSourceUrl(file.drive_url);
+      const week=file.week==null?undefined:schoolNumber(file.week,"周次",100);
+      if(week!=null&&!Number.isInteger(week)) throw new Error("周次须为整数。");
+      if(![local_path,source_url,drive_url].some(Boolean)) throw new Error("请提供课件地址。");
+      const filled=file.filled===true, preview_only=file.preview_only===true;
+      merge("files",schoolFileKey({type,title,week,filled}),JSON.parse(JSON.stringify(
+        {title,type,local_path,source_url,drive_url,week,filled,preview_only})));
+    }
+    courses.set(key,prior);
+  }
+  if(!courses.size) throw new Error("清单没有课程。");
+  return Object.fromEntries(courses);
+}
+function schoolManifestSheet(){
+  const panel={type:"school-manifest"}, key=userKey("schoolManifestDraft");
+  const saved=load(key,{source:"",preview:false});
+  openSheet(`<h2>导入课程清单</h2><form class="stack" id="school-manifest-form">
+    <label>选择课程清单 JSON<input class="f" type="file" id="school-manifest-file" accept=".json,application/json"></label>
+    <label>或粘贴课程清单<textarea class="f" id="school-manifest-source" rows="7">${esc(saved.source)}</textarea></label>
+    <p class="err" role="status"></p><div data-manifest-preview class="stack" aria-live="polite"></div>
+    <div class="chips"><button class="btn" type="button" data-manifest-review>预览</button>
+    <button class="btn primary" type="submit" disabled>合并课程</button></div></form>`,panel);
+  const form=$("#school-manifest-form"), field=$("#school-manifest-source"), error=form.querySelector(".err");
+  const preview=form.querySelector("[data-manifest-preview]"), submit=form.querySelector('[type="submit"]');
+  let courses=null, fileRequest=0;
+  function keep(){fileRequest++;courses=null;submit.disabled=true;preview.innerHTML="";error.textContent="";save(key,{source:field.value,preview:false});}
+  function review(){
+    keep();
+    try{
+      courses=schoolManifestPlan(field.value);
+      preview.innerHTML=Object.values(courses).map(course=>`<p class="sub"><strong>${esc([course.code,course.name].filter(Boolean).join(" "))}</strong>
+        · ${Object.keys(course.grades).length} 个成绩项 · ${Object.keys(course.announcements).length} 条公告 · ${Object.keys(course.files).length} 份文件</p>`).join("");
+      submit.disabled=false;save(key,{source:field.value,preview:true});
+    }catch(e){error.textContent=e instanceof SyntaxError?"课程清单不是有效的 JSON。":e.message;}
+  }
+  field.oninput=keep;
+  form.querySelector("[data-manifest-review]").onclick=review;
+  form.querySelector('[type="file"]').onchange=async e=>{
+    const file=e.target.files[0], request=++fileRequest;
+    if(!file) return;
+    if(file.size>3000000){error.textContent="清单超过 3 MB，请按课程分批。";return;}
+    try{const value=await file.text();if(S.panel===panel&&request===fileRequest){field.value=value;review();}}
+    catch{if(request===fileRequest) error.textContent="暂时读不到这个文件。";}
+  };
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(!courses||!beginWrite()) return;
+    const controls=[...form.querySelectorAll("input,textarea,button")];
+    controls.forEach(field=>field.disabled=true);
+    try{
+      const rows=await q(sb.rpc("web_school_manifest",{p_courses:courses}),"课程清单未保存");
+      const merged=new Map((S.schoolManifest||[]).map(row=>[row.course_key,row]));
+      rows.forEach(row=>merged.set(row.course_key,row));S.schoolManifest=[...merged.values()];
+      save(key,null);
+      if(S.panel===panel) closeSheet();
+      render();toast(`合并了 ${rows.length} 门课程`);
+    }catch(e){error.textContent=e.message||"课程清单未保存，草稿已保留。";}
+    finally{S.busy=false;controls.forEach(field=>field.disabled=false);}
+  };
+  if(saved.preview) review();
+}
+function schoolDisplayCourse(task){
+  const course=schoolCourse(task);
+  if(course!==UNCLASSIFIED_COURSE||!task.due_at||!S.schoolManifest?.length) return course;
+  const key=schoolMatchKey(task.title), day=ymd(new Date(task.due_at));
+  const candidates=S.schoolManifest.filter(({details})=>Object.values(details.grades||{}).some(grade=>
+    grade.due&&schoolMatchKey(grade.title)===key&&ymd(new Date(grade.due))===day));
+  return candidates.length===1?candidates[0].details.code:course;
+}
+function schoolMappedGrades(tasks,details){
+  const byTitle=new Map(), matches=new Map(), unmatched=[];
+  for(const task of tasks){
+    const key=schoolMatchKey(task.title);
+    byTitle.set(key,[...(byTitle.get(key)||[]),task]);
+  }
+  const rows=Object.values(details?.grades||{});
+  for(const grade of rows){
+    const key=schoolMatchKey(grade.title), candidates=byTitle.get(key)||[];
+    const sameDue=grade.due?candidates.filter(task=>task.due_at&&Date.parse(grade.due)===Date.parse(task.due_at)):[];
+    const sameGrade=rows.filter(row=>schoolMatchKey(row.title)===key&&(!grade.due||row.due===grade.due));
+    const task=sameDue.length===1?sameDue[0]:candidates.length===1?candidates[0]:null;
+    if(task&&sameGrade.length===1&&!matches.has(task.id)) matches.set(task.id,grade);
+    else unmatched.push(grade);
+  }
+  return {matches,unmatched};
+}
+const schoolGraded=t=>t.score!=null||t.percent!=null||t.graded===true;
+function schoolTaskWithGrade(task,grade){
+  if(!grade) return task;
+  const graded=schoolGraded(task)?{}:{score:grade.score,score_max:grade.score_max,percent:grade.percent,graded:grade.graded};
+  return {...task,...graded};
+}
+function schoolGradeLabel(row){
+  if(row.score!=null&&row.score_max>0) return `${row.score} / ${row.score_max} · ${schoolPercent(row.score/row.score_max*100)}`;
+  if(row.percent!=null) return schoolPercent(row.percent);
+  return row.score!=null?`${row.score} 分 · 满分待导入`:row.graded?"已出分 · 分数待导入":"未出分";
+}
+function schoolCourseResources(course,details){
+  const announcements=Object.values(details?.announcements||{}).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||a.title.localeCompare(b.title));
+  const mergedFiles=new Map();
+  for(const row of S.schoolLegacy||[]){
+    if(schoolManifestKey(row.course)!==schoolManifestKey(course)) continue;
+    const m=row.material, title=m.label;
+    if(typeof title!=="string"||!title) continue;
+    const type=SCHOOL_FILE_TYPES.find(type=>schoolKey(type)===schoolKey(m.course_type||"Other"))||"Other";
+    for(const filled of [false,true]){
+      const local_path=filled?m.filled_path:m.local_path, drive_url=filled?m.filled_drive_url:m.drive_url;
+      const source_url=filled?m.filled_url:m.url;
+      if(!local_path&&!drive_url&&!source_url) continue;
+      const file={type,title,week:row.week,filled,preview_only:m.preview_only,local_path,drive_url,source_url};
+      mergedFiles.set(schoolFileKey(file),file);
+    }
+  }
+  for(const file of Object.values(details?.files||{})){
+    const key=schoolFileKey(file);
+    mergedFiles.set(key,{...mergedFiles.get(key),...file});
+  }
+  const files=[...mergedFiles.values()];
+  const link=(url,label)=>learnRemote(url)?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`:"";
+  return {latest:announcements[0],markup:`<section class="stack school-resources">
+    <h3>公告 · ${announcements.length}</h3>
+    ${announcements.length?announcements.map(a=>`<div class="project-child"><strong>${esc(a.title)}</strong>
+      ${a.date?`<p class="sub">${esc(a.date.slice(0,10))}</p>`:""}${a.body?`<p class="note">${esc(a.body)}</p>`:""}
+      ${link(a.url,"查看公告")}</div>`).join(""):'<p class="empty">还没有导入公告。</p>'}
+    <h3>课件 · ${files.length}</h3>
+    ${files.length?SCHOOL_FILE_TYPES.map(type=>{
+      const rows=files.filter(f=>f.type===type).sort((a,b)=>(a.week??999)-(b.week??999)||a.title.localeCompare(b.title));
+      return rows.length?`<section class="stack"><h4>${type} · ${rows.length}</h4>${rows.map(f=>
+        `<div class="project-child"><strong>${esc(f.title)}</strong>
+          <span class="sub">${f.filled?"已填写":""} ${f.preview_only?"仅预览":""}</span>
+          <div class="chips">${link(f.drive_url,"Google Drive")}${link(f.source_url,"课程来源")}</div>
+          ${f.local_path?`<span class="sub">${esc(f.local_path)}</span>`:""}</div>`).join("")}</section>`:"";
+    }).join(""):'<p class="empty">还没有导入课件。</p>'}</section>`};
+}
+
 const SCHOOL_FILTER={q:"",course:"",state:"all",sort:"soon",hideSubmitted:false};
 const SCHOOL_STATES=[["all","全部"],["open","没交"],["late","已过期"],["submitted","已交"]];
 const SCHOOL_FIELDS=["school_course","grade_category","grade_weight","score","score_max","submitted_at"];
@@ -2402,13 +3085,10 @@ function schoolCourse(t){
 const schoolTask=t=>visibleTask(t)&&t.kind==="deadline"&&
   (["学校","课程"].includes(t.area)||["blackboard","school-json"].includes(t.source)||!!t.school_course);
 const schoolTasks=()=>S.tasks.filter(schoolTask);
-const schoolOutline=course=>S.outlines.filter(row=>schoolKey(row.course)===schoolKey(course));
+const schoolOutline=course=>S.outlines.filter(row=>schoolManifestKey(row.course)===schoolManifestKey(course));
 const schoolPast=(t,now=Date.now())=>!t.submitted_at&&dueOrder(t)<now;
 const schoolPercent=value=>schoolNumberFormat.format(value)+"%";
-function schoolColor(course){
-  const hash=Array.from(schoolKey(course)).reduce((sum,c)=>(Math.imul(sum,31)+c.codePointAt(0))>>>0,0);
-  return "hsl("+(hash*137%360)+" 52% 48%)";
-}
+const schoolColor=course=>areaColor("course:"+schoolManifestKey(course));
 const schoolFieldValues=(t,fields=SCHOOL_FIELDS)=>Object.fromEntries(fields.map(field=>[field,t?.[field]??null]));
 const schoolSame=(a,b)=>a===b||(a!=null&&b!=null&&String(a)===String(b));
 function schoolChangedFields(before,after){
@@ -2487,31 +3167,37 @@ function schoolForecastValue(course){
   return value!==""&&Number(value)>=0&&Number(value)<=100?Number(value):80;
 }
 function schoolRow(t,now){
-  const late=schoolPast(t,now), submitted=!!t.submitted_at, title=schoolItemTitle(t);
+  const late=schoolPast(t,now), submitted=!!t.submitted_at, title=schoolItemTitle(t), course=schoolDisplayCourse(t);
   return `<div class="school-row${late?" school-late":submitted?" school-submitted":""}" data-school-id="${esc(t.id)}">
     <label class="school-check"><input type="checkbox" data-school-submit="${esc(t.id)}" aria-label="已交 ${esc(title)}" ${submitted?"checked":""}></label>
-    <div class="school-item"><strong class="school-title">${esc(title)}</strong>
-      <span class="sub school-due row-detail">${submitted?(t.score!=null?esc(t.score)+" / "+esc(t.score_max):"已交 · 未出分"):esc(late?schoolLateLabel(t,now):schoolDueLabel(t,now))}</span></div>
-    <button class="iconbtn" data-act="school-edit" data-id="${esc(t.id)}" aria-label="编辑 ${esc(title)}">编辑</button></div>`;
+    <div class="school-item"><strong class="school-title" title="${esc(title)}">${esc(title)}</strong>
+      <span class="sub school-row-course">${areaDot(taskCategory(t))}${esc(schoolCourseLabel(course))}</span>
+      <span class="sub school-due row-detail">${esc(submitted?"已交":late?schoolLateLabel(t,now):schoolDueLabel(t,now))}
+        ${schoolGraded(t)?" · "+esc(schoolGradeLabel(t)):submitted?" · 未出分":""}</span></div>
+    <button class="iconbtn" data-act="school-edit" data-id="${esc(t.id)}" aria-label="编辑 ${esc(title)}">${uiIcon("save")} 编辑</button></div>`;
 }
-function schoolView(){
+function schoolView(resultsOnly=false){
   const tasks=schoolTasks(), f=schoolFilter(), now=Date.now(), groups=new Map();
-  for(const row of [...tasks.map(t=>[schoolCourse(t),t]),...S.outlines.map(o=>[o.course,null])]){
-    const [course,task]=row, key=schoolKey(course);
+  const coursesMode=weeklyEnabled()&&load(userKey("schoolTab"),"assignments")==="courses";
+  const query=coursesMode?load(userKey("schoolCourseSearch"),""):f.q;
+  for(const row of [...tasks.map(t=>[schoolDisplayCourse(t),t]),...S.outlines.map(o=>[o.course,null]),...(S.schoolManifest||[]).map(row=>[row.details.code,null]),...(S.schoolLegacy||[]).map(row=>[row.course,null])]){
+    const [course,task]=row, key=schoolManifestKey(course);
     if(!groups.has(key)) groups.set(key,{course,tasks:[]});
     if(task) groups.get(key).tasks.push(task);
   }
-  const selectedCourse=groups.has(f.course)?f.course:"";
+  const selectedCourse=!coursesMode&&groups.has(f.course)?f.course:"";
   const groupsShown=[...groups].filter(([key])=>!selectedCourse||selectedCourse===key)
     .sort(([,a],[,b])=>a.course.localeCompare(b.course,"zh-CN",{numeric:true}));
   const late=tasks.filter(t=>schoolPast(t,now)).length, submitted=tasks.filter(t=>t.submitted_at).length;
   const rows=groupsShown.flatMap(([key,group])=>{
     const {course}=group, outline=schoolOutline(course), forecast=schoolForecastValue(course);
-    const estimate=S.outlineError?{message:"大纲暂未读到"}:schoolEstimate(group.tasks,outline,forecast);
-    const visible=group.tasks.filter(t=>
+    const detail=schoolManifest(course), label=schoolCourseLabel(course), {matches,unmatched}=schoolMappedGrades(group.tasks,detail);
+    const merged=group.tasks.map(task=>schoolTaskWithGrade(task,matches.get(task.id)));
+    const estimate=S.outlineError?{message:"大纲暂未读到"}:schoolEstimate(merged,outline,forecast);
+    const visible=merged.filter(t=>
       (!f.hideSubmitted||!t.submitted_at)&&
       (f.state==="all"||(f.state==="late"?schoolPast(t,now):f.state==="submitted"?!!t.submitted_at:!t.submitted_at))&&
-      matchesSearch([t.title,course,t.grade_category||""].join(" "),f.q))
+      matchesSearch([t.title,label,t.grade_category||""].join(" "),f.q))
       .sort((a,b)=>{
         const left=dueOrder(a), right=dueOrder(b);
         if(left===right) return a.title.localeCompare(b.title,"zh-CN",{numeric:true});
@@ -2519,31 +3205,52 @@ function schoolView(){
         if(!Number.isFinite(right)) return -1;
         return f.sort==="late"?right-left:left-right;
       });
-    if(!visible.length&&(group.tasks.length||f.state!=="all"||f.q.trim()||f.hideSubmitted)) return [];
-    const collapsed=load(userKey("schoolGroup."+key),false);
+    if(!coursesMode&&!visible.length&&(group.tasks.length||f.state!=="all"||f.q.trim()||f.hideSubmitted)) return [];
+    if(coursesMode&&!matchesSearch([label,detail?.teacher||""].join(" "),query)) return [];
+    const collapsed=load(userKey("schoolGroup."+(coursesMode?"courses.":"")+key),coursesMode);
+    const graded=[...merged,...unmatched].filter(schoolGraded).length;
+    const next=[...merged,...unmatched.filter(t=>t.due&&t.submitted!==true&&!schoolGraded(t)).map(t=>({...t,due_at:t.due}))]
+      .filter(t=>!t.submitted_at&&dueOrder(t)>=now&&Number.isFinite(dueOrder(t))).sort((a,b)=>dueOrder(a)-dueOrder(b))[0];
+    const resources=coursesMode?schoolCourseResources(course,detail):null;
     return [`<section class="focus school-course" style="--course-color:${schoolColor(course)}">
-      <details data-school-group="${esc(key)}" ${collapsed?"":"open"}>
-        <summary><span class="school-heading"><strong>${esc(course)}</strong><span class="sub">已交 ${group.tasks.filter(t=>t.submitted_at).length} / ${group.tasks.length}</span>
-        ${schoolEstimateMarkup(estimate)}</span></summary>
+      <details data-school-group="${esc((coursesMode?"courses.":"")+key)}" ${collapsed?"":"open"}>
+        <summary><span class="school-heading"><strong>${esc(label)}</strong>
+        ${coursesMode?`<span class="sub">老师 · ${esc(detail?.teacher||"待导入")}</span>
+          <span class="sub">已出分 ${graded} 项 · 未出分 ${merged.length+unmatched.length-graded} 项</span>
+          <span class="sub">最新公告 · ${esc(resources.latest?.title||"还没有公告")}</span>
+          <span class="sub">下个截止 · ${next?esc(schoolItemTitle(next)+" · "+schoolDueLabel(next,now)):"暂无"}</span>`:
+          `<span class="sub">已交 ${group.tasks.filter(t=>t.submitted_at).length} / ${group.tasks.length}</span>`}
+        ${detail?.percent!=null?`<strong>目前成绩 ${schoolPercent(detail.percent)}</strong>`:schoolEstimateMarkup(estimate)}</span></summary>
         <div class="school-course-tools">${actionButton("school-outline","课程大纲",course)}
         ${estimate.known==null?"":`<label class="school-forecast sub">剩余拿到 <input class="f" type="number" min="0" max="100" step="any" inputmode="decimal" data-school-forecast="${esc(course)}" value="${esc(load(schoolForecastKey(course),"80"))}">%，最终 <strong data-school-final>${schoolPercent(estimate.final)}</strong></label>`}</div>
-        ${visible.map(t=>schoolRow(t,now)).join("")||'<p class="empty">这门课还没有作业。</p>'}
+        ${(coursesMode?merged:visible).map(t=>schoolRow(t,now)).join("")||'<p class="empty">这门课还没有作业。</p>'}
+        ${coursesMode&&unmatched.length?`<section class="stack school-resources"><h3>其他成绩项</h3>
+          ${unmatched.map(t=>`<p class="sub">${esc(t.title)} · ${esc(t.submitted===true?"已交 · ":t.submitted===false?"未交 · ":"")}${esc(schoolGradeLabel(t))}</p>`).join("")}</section>`:""}
+        ${resources?.markup||""}
       </details></section>`];
   });
+  const results=`${rows.join("")||`<p class="empty">${coursesMode?
+      groups.size?"没有符合条件的课程。":"还没有课程。可导入课程清单。":
+      tasks.length?"没有符合筛选条件的作业。":"还没有学校作业。Blackboard 日历同步后会出现在这里，也可以导入作业 JSON。"}</p>`}`;
+  if(resultsOnly) return {results, count:coursesMode?`显示 ${rows.length} / ${groups.size} 门课`:null};
   return `<div class="top"><button class="iconbtn" data-act="home">‹ 返回</button><h1 class="title">作业</h1>
-    <button class="iconbtn" data-act="school-import">导入</button></div>
+    <button class="iconbtn entry-icon" data-act="school-import">${uiIcon("download")}导入</button>${planFullscreenButton()}</div>
     ${pageNote("school")}
-    <div class="school-summary"><p class="sub school-count" aria-live="polite">共 ${tasks.length} 份 · 已交 ${submitted} 份 · 过期 ${late} 份</p>
+    ${weeklyEnabled()?`<div class="chips">${selectedButtons("school-tab",[["assignments","作业","all"],["courses","课程","school"]],coursesMode?"courses":"assignments","","学校视图")}
+      ${actionButton("school-manifest","导入课程清单")}</div>`:""}
+    ${S.schoolManifestError?`<p class="warnbox">课程清单暂未读到。 ${actionButton("school-manifest-retry","重试")}</p>`:""}
+    <div class="school-summary"><p class="sub school-count" aria-live="polite">${coursesMode?`显示 ${rows.length} / ${groups.size} 门课`:
+      `共 ${tasks.length} 份 · 已交 ${submitted} 份 · 过期 ${late} 份`}</p>
     ${load(userKey("schoolUndo"),null)?actionButton("school-undo","撤销上次变更"):""}</div>
     ${S.outlineError?`<p class="warnbox">课程大纲暂未读到。 ${actionButton("school-retry","重试")}</p>`:""}
-    <input class="f" id="schoolq" type="search" aria-label="搜索作业" placeholder="搜索作业、课程或类别" value="${esc(f.q)}">
-    ${viewDetails("school-filters","筛选与排序",`<div class="grid2"><label><span class="fl">课程</span><select class="f" id="school-course-filter">
-      ${selectOptions([["","全部课程"],...[...groups].map(([key,g])=>[key,g.course])],selectedCourse)}</select></label>
+    <input class="f" id="schoolq" type="text" aria-label="${coursesMode?"搜索课程":"搜索作业"}" placeholder="${coursesMode?"搜索课程或老师":"搜索作业、课程或类别"}" value="${esc(query)}">
+    ${!coursesMode?viewDetails("school-filters","筛选与排序",`<div class="grid2"><label><span class="fl">课程</span><select class="f" id="school-course-filter">
+      ${selectOptions([["","全部课程"],...[...groups].map(([key,g])=>[key,schoolCourseLabel(g.course)])],selectedCourse)}</select></label>
       <label><span class="fl">截止时间排序</span><select class="f" id="school-sort">
       ${selectOptions([["soon","最早截止在前"],["late","最晚截止在前"]],f.sort)}</select></label></div>
     <div class="chips">${selectedButtons("school-filter",SCHOOL_STATES,f.state,"","提交状态")}
-      <button class="chip" data-act="school-hide" aria-pressed="${f.hideSubmitted}">隐藏已交</button></div>`)}
-    ${rows.join("")||`<p class="empty">${tasks.length?"没有符合筛选条件的作业。":"还没有学校作业。Blackboard 日历同步后会出现在这里，也可以导入作业 JSON。"}</p>`}`;
+      <button class="chip" data-act="school-hide" aria-pressed="${f.hideSubmitted}">隐藏已交</button></div>`):""}
+    <div id="school-results" class="${coursesMode?"school-card-grid":"stack"}">${results}</div>`;
 }
 function rememberSchoolGroup(group){
   save(userKey("schoolGroup."+group.getAttribute("data-school-group")),!group.open);
@@ -2555,14 +3262,14 @@ function bindSchoolView(){
 }
 function schoolCalendar(day,filter){
   const now=Date.now(), tasks=schoolTasks().filter(t=>t.due_at&&ymd(new Date(t.due_at))===day&&
-    (!filter.area||t.area===filter.area)&&(!filter.hideDone||!t.submitted_at)).sort((a,b)=>dueOrder(a)-dueOrder(b));
+    areaMatches(filter.area,t.area,t)&&(!filter.hideDone||!t.submitted_at)).sort((a,b)=>dueOrder(a)-dueOrder(b));
   if(!tasks.length) return "";
   return `<section class="school-calendar"><span class="label">作业截止 · ${tasks.length}</span>
-    ${tasks.map(t=>`<button class="row week-item${t.submitted_at?" done":""}" data-act="school-edit" data-id="${esc(t.id)}">
-      <i class="dot" style="background:${schoolColor(schoolCourse(t))}"></i><span class="t">${esc(schoolItemTitle(t))}</span>
-      <span class="sub${schoolPast(t,now)?" school-calendar-late":""}">${schoolDueLabel(t,now).slice(-5)} · ${t.submitted_at?"已交":schoolPast(t,now)?"已过期":"没交"}</span></button>`).join("")}</section>`;
+    ${tasks.map(t=>calendarRow({id:t.id,title:schoolItemTitle(t),area:taskCategory(t),start:schoolDueLabel(t,now).slice(-5),
+      act:"school-edit",detail:schoolCourseLabel(schoolDisplayCourse(t)),done:!!t.submitted_at,late:schoolPast(t,now),
+      status:t.submitted_at?"已交":schoolPast(t,now)?"已过期":"没交"})).join("")}</section>`;
 }
-const SCHOOL_ICON='<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M10 5c-2-1.8-5-2.2-8-1.2v11c3-1 6-.6 8 1.2 2-1.8 5-2.2 8-1.2v-11c-3-1-6-.6-8 1.2zM10 5v11"/></svg>';
+
 
 function schoolNumber(value,label,max=100,min=0){
   if(typeof value!=="number"||!Number.isFinite(value)||value<min||value>max) throw new Error(label+"超出范围或不是数字。");
@@ -3266,6 +3973,11 @@ function taskImportSheet(){
 
 function schoolAction(action,el){
   const value=el.dataset.v;
+  if(action==="school-manifest") return schoolManifestSheet();
+  if(action==="school-tab"){
+    save(userKey("schoolTab"),value);return render();
+  }
+  if(action==="school-manifest-retry") return readAll().then(()=>render());
   if(action==="school-import") return schoolImportSheet();
   if(action==="school-edit") return schoolEdit(schoolTasks().find(t=>t.id===el.dataset.id));
   if(action==="school-outline") return schoolOutlineSheet(value);
@@ -3303,8 +4015,9 @@ function updateSchoolForecast(field){
   save(schoolForecastKey(course),field.value);
   const markup=field.closest("label").querySelector("[data-school-final]");
   if(field.value===""||Number(field.value)<0||Number(field.value)>100){markup.textContent="输入 0–100";return;}
-  const estimate=schoolEstimate(schoolTasks().filter(t=>schoolKey(schoolCourse(t))===schoolKey(course)),
-    schoolOutline(course),Number(field.value));
+  const tasks=schoolTasks().filter(t=>schoolManifestKey(schoolDisplayCourse(t))===schoolManifestKey(course));
+  const {matches}=schoolMappedGrades(tasks,schoolManifest(course));
+  const estimate=schoolEstimate(tasks.map(task=>schoolTaskWithGrade(task,matches.get(task.id))),schoolOutline(course),Number(field.value));
   markup.textContent=schoolPercent(estimate.final);
 }
 
@@ -3318,9 +4031,10 @@ function editSheet(t,context={}){
    <form id="tf" style="display:flex;flex-direction:column;gap:12px">
     ${t.followup_of?`<p class="sub">接着做：${esc(S.tasks.find(row=>row.id===t.followup_of)?.title||"上次的任务")}</p>`:""}
     <div><label class="fl" for="t-title">要做什么</label><input class="f" id="t-title" maxlength="300" value="${esc(t.title)}" required></div>
-    <div><p class="fl">类别</p><div class="chips">${(t.area&&!AREAS.some(([name])=>name===t.area)?[...AREAS,[t.area,areaColor(t.area)]]:AREAS).map(([a,c])=>`<button type="button" class="chip" data-area="${esc(a)}" aria-pressed="${t.area===a}"><span class="dot" aria-hidden="true" style="background:${c}"></span> ${esc(a)}</button>`).join("")}</div></div>
+    <div><p class="fl">类别</p><div class="chips">${(t.area&&!AREAS.some(([name])=>name===t.area)?[...AREAS,[t.area,areaColor(t.area)]]:AREAS).map(([a])=>`<button type="button" class="chip" data-area="${esc(a)}" aria-pressed="${t.area===a}">${areaDot(a)} ${esc(categoryLabel(a))}</button>`).join("")}</div></div>
     <div class="grid2"><div><label class="fl" for="t-plan">哪天做</label><input class="f" type="date" id="t-plan" value="${t.plan_date||""}"></div>
       <div><label class="fl" for="t-est">大概多久</label><select class="f" id="t-est">${[0,...MINS,120,180].map(m=>`<option value="${m}" ${+t.est_min===m?"selected":""}>${m?fmtMin(m):"不确定"}</option>`).join("")}${MINS.concat([0,120,180]).includes(+t.est_min)?"":`<option selected value="${t.est_min}">${fmtMin(t.est_min)}</option>`}</select></div></div>
+    ${context.editPlanTime?`<div><label class="fl" for="t-start">开始时间（可留空）</label><input class="f" type="time" id="t-start" value="${esc(t.plan_date?t.plan_start?.slice(0,5):"")}"></div>`:""}
     <div><label class="fl" for="t-due">截止时间</label><input class="f" type="datetime-local" id="t-due" value="${dueLocal}"></div>
     <details><summary class="sub">更多：重要程度、需要的精力、状态、备注</summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
       <div class="grid2"><label><span class="fl">重要</span><select class="f" id="t-important"><option value="no">不重要</option><option value="yes" ${important(t)?"selected":""}>重要</option></select></label>
@@ -3344,6 +4058,8 @@ function editSheet(t,context={}){
     if(S.busy) return;
     const title=$("#t-title").value.trim(); if(!title){$("#t-err").textContent="写一下要做什么。";return;}
     const dv=$("#t-due").value; let st=$("#t-st").value; const plan=$("#t-plan").value||null;
+    const start=$("#t-start");
+    if(start?.value&&!plan){$("#t-err").textContent="请先选「哪天做」，或清空开始时间。";return;}
     if(plan&&st==="inbox") st="todo";
     const data={title,area,est_min:+$("#t-est").value,plan_date:plan,due_at:dv?new Date(dv).toISOString():null,is_important:$("#t-important").value==="yes",urgency_override:$("#t-urgent").value==="auto"?null:$("#t-urgent").value==="yes",energy:$("#t-en").value,status:st,notes:$("#t-notes").value.trim(),done_at:st==="done"?(t.done_at||new Date().toISOString()):null};
     data.quadrant=quadrant(data);
@@ -3352,7 +4068,9 @@ function editSheet(t,context={}){
       data.parent_id=context.parent_id;
       data.position=Math.max(0,...children(context.parent_id).map(child=>child.position||0))+1;
     }
-    if(plan!==t.plan_date) data.plan_start=null;
+    if(start){
+      if(plan!==t.plan_date||start.value!==(t.plan_start?.slice(0,5)||"")) data.plan_start=start.value||null;
+    }else if(plan!==t.plan_date) data.plan_start=null;
     if(!beginWrite()) return;
     const btn=form.querySelector('[type="submit"]'); btn.disabled=true;
     for(const field of [...fields,...areas]) field.disabled=true;
@@ -3409,7 +4127,7 @@ function stopSheet(){
       <div class="chips" id="s-day" role="group" aria-label="下次安排日期"><button type="button" class="chip" data-d="1" aria-pressed="true">明天</button><button type="button" class="chip" data-d="2">后天</button><button type="button" class="chip" data-d="0">先不排</button></div></div>`}
     ${isAct?"":`<button class="opt" data-c="today">今天到此</button>
       <label id="today-next" hidden><span class="fl">还想继续做或学什么？</span><input class="f" id="s-follow" maxlength="300" placeholder="可以不写" value="${esc(draft.follow||"")}"></label>`}
-    <button class="opt" data-c="more">再做 20 分钟</button>
+    ${s.timer_paused_at?"":'<button class="opt" data-c="more">再做 20 分钟</button>'}
     <div id="s-warn"></div>
     <div class="chips" style="align-items:center"><span class="sub">这次感觉怎么样？</span><button type="button" class="chip" data-fb="5" aria-label="感觉好">👍</button><button type="button" class="chip" data-fb="1" aria-label="感觉不好">👎</button></div>
     <p class="err" id="s-err"></p>
@@ -3594,7 +4312,7 @@ function ruleSheet(r){
       <label><span class="fl">结束</span><input class="f" id="rule-end" type="time" value="${esc(draft.end)}"></label></div>
     <label id="rule-place-row"><span class="fl">地点</span><input class="f" id="rule-place" maxlength="60" placeholder="例如：学校" value="${esc(draft.place)}"></label>
     <label><span class="fl">多推荐什么</span><select class="f" id="rule-target">${selectOptions([["area","类别"],["activity","活动卡"]],draft.target)}</select></label>
-    <div class="chips" id="rule-areas">${AREAS.map(([area,color])=>`<button class="chip" type="button" data-rule-area="${area}" aria-pressed="${area===draft.area}"><i class="dot" style="background:${color}"></i> ${area}</button>`).join("")}</div>
+    <div class="chips" id="rule-areas">${AREAS.map(([area,color])=>`<button class="chip" type="button" data-rule-area="${area}" aria-pressed="${area===draft.area}"><i class="dot" style="background:${areaColor(area)}"></i> ${area}</button>`).join("")}</div>
     <label id="rule-card-row"><span class="fl">活动卡</span><select class="f" id="rule-card">${selectOptions(cardOptions,draft.card)}</select></label>
     <p class="err" id="rule-err"></p>
     <div class="grid2">${r?actionButton("rule-delete","删除",r.id):'<button type="button" class="btn" data-act="close-sheet">取消</button>'}<button class="btn primary" type="submit">保存</button></div>
@@ -3657,13 +4375,13 @@ const ACTIVITY_FILTER={q:"",area:"",state:"all",sort:"weight"};
 function activitiesView(){
   const f=load(userKey("activityFilter"),ACTIVITY_FILTER), counts=S.activityLikes?.counts;
   const all=S.acts.filter(a=>!a.archived);
-  const rows=all.filter(a=>matchesSearch(a.title,f.q)&&(!f.area||a.area===f.area)&&(f.state==="all"||(f.state==="active")===a.active));
+  const rows=all.filter(a=>matchesSearch(a.title,f.q)&&areaMatches(f.area,a.area)&&(f.state==="all"||(f.state==="active")===a.active));
   rows.sort((a,b)=>(f.sort==="likes"?(counts?.[b.id]||0)-(counts?.[a.id]||0):0)||
     b.weight-a.weight||a.title.localeCompare(b.title,"zh"));
   return `${detailNav("活动卡","return-settings")}${pageNote("activities")}
     ${itemSearch("activityq",f.q,"搜索活动卡")}
     <button class="btn primary view-action" data-act="activity-new">新建活动卡</button>
-    ${viewDetails("activities-filters","筛选与排序",`<div class="chips">${colorChips("activity-area",CAL_AREAS,f.area,"全部类别")}</div>
+    ${viewDetails("activities-filters","筛选与排序",`<div class="chips">${categoryFilters("activity-area",f.area,"全部类别")}</div>
     ${selectedButtons("activity-filter",[["all","全部"],["active","启用中"],["paused","已暂停"]],f.state,"","活动卡状态")}
     ${selectedButtons("activity-sort",[["weight","按权重"],["likes","按点赞数"]],f.sort,"","活动卡排序")}`)}
     <p class="sub">显示 ${rows.length}/${all.length} 张</p>
@@ -3689,7 +4407,7 @@ function activityEditor(a){
     steps:(a?.steps||[]).join("\n"),done:a?.done_when||"",caution:a?.caution||""});
   openSheet(`<h2>${a?"编辑活动卡":"新建活动卡"}</h2><form class="stack" id="activity-form">
     <label><span class="fl">活动名称</span><input class="f" id="activity-title" required maxlength="300" value="${esc(draft.title)}"></label>
-    <div><p class="fl">类别</p><div class="chips">${AREAS.map(([area,color])=>`<button class="chip" type="button" data-activity-area="${area}" aria-pressed="${area===draft.area}"><i class="dot" style="background:${color}"></i> ${area}</button>`).join("")}</div></div>
+    <div><p class="fl">类别</p><div class="chips">${AREAS.map(([area,color])=>`<button class="chip" type="button" data-activity-area="${area}" aria-pressed="${area===draft.area}"><i class="dot" style="background:${areaColor(area)}"></i> ${area}</button>`).join("")}</div></div>
     <label><span class="fl">分钟数</span><input class="f" id="activity-minutes" type="number" min="1" max="600" required value="${esc(draft.minutes)}"></label>
     <label><span class="fl">步骤，每行一步</span><textarea class="f" id="activity-steps" required maxlength="3000">${esc(draft.steps)}</textarea></label>
     <label><span class="fl">做到什么就算完成，可不写</span><input class="f" id="activity-done" maxlength="300" value="${esc(draft.done)}"></label>
@@ -3869,7 +4587,7 @@ function planResult(){
 function planNeedsReplan(){
   const now=wallMinutes(new Date()), day=planToday();
   return S.dailyPlan?.overrun||S.tasks.some(t=>t.plan_date===day&&t.status==="todo"&&t.plan_start&&hm(t.plan_start)<now)
-      ||(S.session&&Date.now()>Date.parse(S.session.started_at)+S.session.planned_min*60000);
+      ||(S.session&&!S.session.timer_paused_at&&timerRemaining(S.session)<0);
 }
 function planMobileReminder(){
   return planHistoryDay()===planToday()&&planNeedsReplan()
@@ -4823,35 +5541,44 @@ async function archiveAction(action,id){
 function settingsSheet(){
   const st=S.settings||{}, key=userKey("settingsDraft"), draft=load(key,{});
   const openingKey=userKey("openingEnabled");
-  openSheet(`<h2>设置</h2>${pageNote("settings")}
+  openSheet(`<h2 class="view-heading">设置</h2>${pageNote("settings")}
+    <section class="focus settings-section" aria-labelledby="day-settings-title"><h3 class="section-heading" id="day-settings-title">显示与作息</h3>
     <label class="setting-switch"><input id="st-opening" type="checkbox" ${load(openingKey,true)?"checked":""}>打开时显示一句话</label>
+    ${fullscreenMedia?.matches?`<label class="setting-switch"><input id="st-plan-fullscreen" type="checkbox" ${planFullscreen()?"checked":""}>大屏任务、日历和作业全屏</label>`:""}
     <div class="grid2"><div><label class="fl" for="st-start">一天从几点开始</label><input class="f" type="time" id="st-start" value="${esc(draft.start??(st.day_start||"08:00").slice(0,5))}"></div>
     <div><label class="fl" for="st-sleep">几点睡觉</label><input class="f" type="time" id="st-sleep" value="${esc(draft.sleep??(st.sleep_time||"23:30").slice(0,5))}"></div></div>
-    <button class="btn primary" id="st-save">保存作息</button>
-    <nav class="list" aria-label="功能设置"><button class="row" data-act="about-me">关于我</button>
-    <button class="row" data-act="completion-review">完成反馈与周复盘</button>
-    ${window.lifeOSNativeWebView?"":'<button class="row" data-act="reminder-settings">提醒</button>'}
-    <button class="row" data-act="choose-settings">系统替我选</button>
-    <button class="row" data-act="loop-settings">每天的计划</button>
-    <button class="row" data-act="learn-settings">学习设置</button>
-    <button class="row" data-act="ex-settings">运动设置</button>
-    <button class="row" data-act="deep-settings">深度搜索设置</button>
-    <button class="row" data-act="show-rules">规则本和记事本</button>
-    <button class="row" data-act="show-activities">活动卡</button>
-    <button class="row" data-act="archive-open">数据与备份</button></nav>
+    <button class="btn primary" id="st-save">${uiIcon("save")}保存作息</button></section>
+    <nav class="focus list settings-section" aria-labelledby="module-settings-title"><h3 class="section-heading" id="module-settings-title">功能设置</h3><button class="row" data-act="about-me">${uiIcon("person")}关于我</button>
+    <button class="row" data-act="completion-review">${uiIcon("done")}完成反馈与周复盘</button>
+    ${window.lifeOSNativeWebView?"":`<button class="row" data-act="reminder-settings">${uiIcon("bell")}提醒</button>`}
+    <button class="row" data-act="choose-settings">${uiIcon("home")}系统替我选</button>
+    <button class="row" data-act="weekly-settings">${uiIcon("cal")}每周固定时段</button>
+    <button class="row" data-act="category-settings">${uiIcon("list")}类别分组</button>
+    <button class="row" data-act="loop-settings">${uiIcon("cal")}每天的计划</button>
+    <button class="row" data-act="learn-settings">${uiIcon("learning")}学习设置</button>
+    <button class="row" data-act="ex-settings">${uiIcon("ex-open")}运动设置</button>
+    <button class="row" data-act="deep-settings">${uiIcon("search")}深度搜索设置</button>
+    <button class="row" data-act="show-rules">${uiIcon("list")}规则本和记事本</button>
+    <button class="row" data-act="show-activities">${uiIcon("media")}活动卡</button>
+    <button class="row" data-act="archive-open">${uiIcon("drive")}数据与备份</button></nav>
     ${offlineAvailable?`<details id="offline-settings" ${load(userKey("offlineSettingsOpen"),false)?"open":""}>
       <summary>${phone?"离线副本":"安装与离线"}</summary>
       ${phone?"":`<p class="sub">iPhone 在 Safari 的共享菜单选「添加到主屏幕」。如果看到「作为网页 App 打开」，请打开该选项。Android 在浏览器菜单选「安装应用」或「添加到主屏幕」。从图标打开后，联网登录并等任务同步。</p>`}
       <label class="setting-switch"><input id="st-offline" type="checkbox" ${offlineAllowed(S.loginId)?"checked":""}>在这台设备保存离线副本</label>
       <p class="sub" role="status" id="st-offline-status">${offlineSnapshot()?"这台设备已保存任务副本。":"这台设备还没有保存任务副本。"}</p>
     </details>`:""}
-    <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">
-      <p class="fl">手机快捷指令的钥匙</p>
+    <section class="focus settings-section" aria-labelledby="device-settings-title">
+      <h3 class="section-heading" id="device-settings-title">手机快捷指令的钥匙</h3>
       <p class="sub">给 Siri、手表、耳机记东西用，不是你的密码。${st.device_key_hash?"已经生成过。重新生成后，旧钥匙立刻失效。":"还没生成。"}</p>
-      <div id="keyout"></div><button class="btn" id="st-key">${st.device_key_hash?"重新生成钥匙":"生成钥匙"}</button></div>
+      <div id="keyout"></div><button class="btn" id="st-key">${st.device_key_hash?"重新生成钥匙":"生成钥匙"}</button></section>
     ${S.user.email?`<p class="sub">已登录 ${esc(S.user.email)}</p>`:""}
     <button class="btn" id="st-out">退出登录</button>`,{type:"settings"});
   $("#st-opening").onchange=ev=>save(openingKey,ev.target.checked);
+  const fullscreen=$("#st-plan-fullscreen");
+  if(fullscreen) fullscreen.onchange=ev=>{
+    save(planFullscreenKey(),ev.target.checked);
+    paintPlanFullscreen();
+  };
   if(offlineAvailable){
     $("#offline-settings").ontoggle=ev=>{if(ev.target.isConnected) save(userKey("offlineSettingsOpen"),ev.target.open);};
     $("#st-offline").onchange=event=>{
@@ -4894,7 +5621,7 @@ function settingsSheet(){
 const LEARN_MATERIALS=[["video","视频"],["document","文档"],["book","书"],["exercise","练习"]];
 const LEARN_SCOPES=[["chapter","章节 Quiz"],["unit","大章 Test"],["weekly","周测"],["monthly","月测"]];
 const LEARN_STATES=[["pending","待归类"],["classified","已归类"],["dismissed","不学了"]];
-const LEARN_TABS=[["routes","方向和路线"],["interests","兴趣库"],["assessments","测验与计划"],["history","学习记录"]];
+const LEARN_TABS=[["routes","方向和路线","route"],["interests","兴趣库","star"],["assessments","测验与计划","all"],["history","学习记录","life"]];
 const LEARN_LANES=[["terms","术语和大图"],["principles","原理"],["practice","动手"]];
 const LEARN_LANG=[["","未标记"],["zh","中文"],["en","English"]];
 const LEARN_NOTES=[["obsidian","Obsidian"],["notion","Notion"],["goodnotes","Goodnotes"]];
@@ -5334,7 +6061,7 @@ function learningNowView(state){
   return `<section class="focus learn-now"><h2 class="title">现在学什么</h2>
     <div class="learn-toolbar">${selectedButtons("learn-energy",[["high","精力高"],["low","精力低"]],state.energy,"","学习精力")}
     ${learnLabel("手头有几分钟",`<input type="number" id="learn-limit" class="f" min="1" max="180" inputmode="numeric" placeholder="${learnMinutes()}" value="${esc(state.limit)}">`)}
-    <button type="button" class="btn primary" data-act="learn-recommend">现在学什么</button></div>
+    <button type="button" class="btn primary workspace-primary" data-act="learn-recommend">${uiIcon("search")}找推荐</button></div>
     ${resource?`<div class="learn-recommendation" id="learn-pick"><strong>${esc(chapter.title)}</strong>
       <p class="sub">${recommendation.minutes} 分钟 · ${esc(recommendation.reason)}</p>
       ${learnMaterialLink(resource,resource.label||learnName(LEARN_MATERIALS,resource.type),chapter)||esc(resource.label)}
@@ -5636,7 +6363,7 @@ async function showLearningRecommendation(){
   if(!beginWrite()) return;
   try{
     const state=learnState();
-    const events=await q(sb.from("events").select("*"),"没读到固定日程");
+    const events=await readPlanningEvents();
     const now=new Date(), day=ymd(now);
     const nowMinute=Math.ceil(wallMinutes(now)+(now.getSeconds()+now.getMilliseconds()/1000)/60);
     const pending=S.tasks.filter(t=>t.learning_chapter_id&&t.status==="todo")
@@ -6452,7 +7179,7 @@ async function learnAction(a,el){
   if(a==="continue") return learningContinueSheet();
   if(a==="extend"){
     const s=S.session;
-    if(!learnIsActive(s)||!beginWrite()) return;
+    if(!learnIsActive(s)||s.timer_paused_at||!beginWrite()) return;
     const minutes=Math.max(1,Math.min(600,Math.ceil((Date.now()-Date.parse(s.started_at))/60000)+20));
     try{
       S.session=await q(sb.from("sessions").update({planned_min:minutes}).eq("id",s.id).eq("planned_min",s.planned_min).is("ended_at",null).select().single());
@@ -6540,10 +7267,14 @@ async function startSession(data,nudged=false){
         render();return toast("提醒或空档已改变，已刷新推荐。");
       }
     }
-    const result=(data.learning_chapter_id||data.interest||data.project)?await learnRpc("start",{
+    const result=(data.learning_chapter_id||data.interest||data.project)?await learnRpc(S.settings?.timer_segments_enabled?"start_on_device":"start",{
       p_chapter:data.learning_chapter_id??null,p_interest:data.interest??null,p_project:data.project??null,p_material:data.material_index,p_energy:data.learning_energy,
-      p_minutes:data.planned_min,p_task:data.task_id??null},"没开始成"):
-      await q(sb.rpc("start_web_session",{p_task:data.task_id??null,p_activity:data.activity_id??null,p_min:data.planned_min}),"没开始成");
+      p_minutes:data.planned_min,p_task:data.task_id??null,
+      ...(S.settings?.timer_segments_enabled?{p_device:timerDevice(),p_name:timerDeviceName()}:{})},"没开始成"):
+      await q(sb.rpc(S.settings?.timer_segments_enabled?"start_web_timer_on_device":"start_web_session",{
+        p_task:data.task_id??null,p_activity:data.activity_id??null,p_min:data.planned_min,
+        ...(S.settings?.timer_segments_enabled?{p_device:timerDevice(),p_name:timerDeviceName()}:{})
+      }),"没开始成");
     S.session=result.session;
     if(phone) S.phoneTimer=true;
     if(result.task){
@@ -6580,6 +7311,7 @@ document.addEventListener("click",async ev=>{
   if(ev.target.closest("#login-google")) return login("google");
   const el=ev.target.closest("[data-act]"); if(!el) return; const a=el.dataset.act, id=el.dataset.id;
   if(S.busy||!$("#interlude").hidden) return;
+  if(a==="plan-fullscreen") return togglePlanFullscreen();
   if(a==="close-sheet") return closeSheet();
   if(a==="retry") return boot();
   if(a==="logout") return logout();
@@ -6650,6 +7382,10 @@ document.addEventListener("click",async ev=>{
     if(a==="cal-select-day"){S.cal.day=el.dataset.v;save(userKey("calendarDay"),S.cal.day);}
     save(userKey("calendarMode"),a==="cal-select-day"?"day":el.dataset.v);S.rec={};return render();
   }
+  if(a==="weekly-settings") return weeklySettingsSheet();
+  if(a==="weekly-rule") return weeklyEdit("rule",el.dataset.v);
+  if(a==="weekly-shift"||a==="weekly-override") return weeklyEdit(a.slice(7),el.dataset.v||id);
+  if(a==="category-settings") return categorySettingsSheet();
   if(a==="event-new") return eventSheet(null);
   if(a==="event-edit"){
     const event=S.rec.events?.find(e=>e.id===id);
@@ -6688,10 +7424,24 @@ document.addEventListener("click",async ev=>{
     return replanSheet();
   }
   if(a==="new") return editSheet(null);
-  if(a==="edit") return editSheet(S.tasks.find(t=>t.id===id));
+  if(a==="edit") return editSheet(S.tasks.find(t=>t.id===id),{editPlanTime:!!el.closest(".plan-fullscreen .desktop-right")});
   if(a==="start"){ const t=S.tasks.find(x=>x.id===id); if(t?.learning_chapter_id) return launchLearningTask(t); return startSession({task_id:id,planned_min:Math.min(600,t.est_min||25)}); }
   if(a==="act-open") return actSheet(S.acts.find(x=>x.id===id));
   if(a==="act-start"){ const ac=S.acts.find(x=>x.id===id); return startSession({activity_id:id,planned_min:Math.max(1,Math.min(600,ac.minutes||10))}); }
+  if(a==="pause-timer"){
+    if(!S.session||!beginWrite()) return;
+    const session=S.session, user=S.user;
+    el.disabled=true;
+    try{
+      const updated=await setSharedTimerPaused(session,el.dataset.v==="pause");
+      if(S.user!==user) return;
+      if(updated){S.session=updated;render();}
+      else setTimeout(refresh,0);
+    }catch(e){
+      if(S.user===user) setTimeout(syncSharedTimer,0);
+    }finally{ if(S.user===user){el.disabled=false;S.busy=false;} }
+    return;
+  }
   if(a==="adj"){
     if(!S.session||!beginWrite()) return;
     const s=S.session; let updated;
@@ -6776,7 +7526,15 @@ document.addEventListener("input",ev=>{
   if(ev.target.id==="routineq") return updateSearch(ev.target,"routineFilter",{state:"all",sort:"priority"});
   if(ev.target.id==="projectq") return updateSearch(ev.target,projectFilterName(load(userKey("projectId"),null)),PROJECT_FILTER);
   if(ev.target.id==="inboxq") return updateSearch(ev.target,"inboxFilter",{area:"",oldest:true});
-  if(ev.target.id==="schoolq") return updateSearch(ev.target,"schoolFilter",SCHOOL_FILTER);
+  if(field.id==="schoolq"){
+    if(load(userKey("schoolTab"),"assignments")==="courses") save(userKey("schoolCourseSearch"),field.value);
+    else save(userKey("schoolFilter"),{...schoolFilter(),q:field.value});
+    document.querySelectorAll("#school-results [data-school-group]").forEach(rememberSchoolGroup);
+    const {results,count}=schoolView(true);
+    $("#school-results").innerHTML=results;
+    if(count) $(".school-count").textContent=count;
+    bindSchoolView();return;
+  }
   if(ev.target.getAttribute("data-school-forecast")!==null) return updateSchoolForecast(ev.target);
   if(field.id==="allq"){
     S.all.q=field.value;
@@ -6836,6 +7594,10 @@ document.addEventListener("keydown",e=>{
       }
     }
   }else if(e.key==="Escape"&&!desktopMedia?.matches&&$('.plan-chat[data-open="true"]')) void planAction("chat-close");
+  else if(!S.busy&&!e.defaultPrevented&&!e.repeat&&!e.isComposing&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&
+      e.key?.toLowerCase()==="f"&&!e.target?.isContentEditable&&!e.target?.closest?.('input,textarea,select,[role="textbox"]')){
+    if(togglePlanFullscreen()) e.preventDefault();
+  }
 });
 addEventListener("scroll",()=>{
   if(showingOffline){
@@ -7852,9 +8614,12 @@ function readOfflineEvents(user){
   if(!offlineOwner(user)||offlineNow()||eventSnapshotRequest?.user===user) return;
   const request={user,started:Date.now()};
   eventSnapshotRequest=request;
-  void readWebPages(()=>sb.from("events").select("title,area,start_time,end_time,on_date,repeat_days,valid_from,valid_until")
-    .eq("archived",false).order("id")).then(events=>{
-      if(eventSnapshotRequest===request) saveOfflineEvents(user,events,request.started);
+  void Promise.all([
+    readWebPages(()=>sb.from("events").select("title,area,start_time,end_time,on_date,repeat_days,valid_from,valid_until")
+      .eq("archived",false).order("id")),
+    readWeeklyEvents(today(),addDays(today(),8))
+  ]).then(([events,weekly])=>{
+      if(eventSnapshotRequest===request) saveOfflineEvents(user,[...events,...weekly],request.started);
     }).catch(()=>{}).finally(()=>{
       if(eventSnapshotRequest===request) eventSnapshotRequest=null;
     });
@@ -7868,7 +8633,7 @@ const offlineDue=t=>t.due_at?Date.parse(t.due_at):Infinity;
 function offlineTaskRows(snapshot,filter){
   const query=filter.q.trim().toLowerCase();
   const rows=snapshot.tasks.filter(t=>(!query||t.title.toLowerCase().includes(query))&&
-    (!filter.area||t.area===filter.area)&&(filter.status==="all"||
+    areaMatches(filter.area,t.area,t)&&(filter.status==="all"||
     (filter.status==="todo"?["todo","doing"].includes(t.status):t.status===filter.status))&&
     (!filter.hideDone||t.status!=="done")&&(!filter.hideExpired||t.status==="done"||offlineDue(t)>=Date.now()));
   rows.sort(filter.sort==="created"?(a,b)=>(b.created_at||"").localeCompare(a.created_at||""):
@@ -8152,6 +8917,10 @@ async function bootAccount(user){
     const rule=panel.id?S.rules.find(r=>r.id===panel.id&&!r.archived):null;
     if(rule||!panel.id) ruleSheet(rule);
   }
+  if(panel?.type==="weekly-settings") weeklySettingsSheet();
+  if(["weekly-rule","weekly-shift","weekly-override"].includes(panel?.type)) weeklyEdit(panel.type.slice(7),panel.id);
+  if(panel?.type==="category-settings") categorySettingsSheet();
+  if(panel?.type==="school-manifest") schoolManifestSheet();
   if(panel?.type==="planner"&&!S.session) plannerSheet(false,panel.scope);
   if(panel?.type==="school-edit"&&!S.session) schoolEdit(schoolTasks().find(t=>t.id===panel.id));
   if(panel?.type==="school-outline"&&!S.session) schoolOutlineSheet(panel.id);
