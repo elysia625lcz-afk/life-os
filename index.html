@@ -124,14 +124,105 @@ progress{display:block;width:100%;accent-color:var(--primary);margin-top:5px}
 .desktop-grid.plan-fullscreen{grid-template-columns:minmax(0,1fr)}
 .is-desktop:has(>.plan-fullscreen){max-width:none}
 .plan-fullscreen-toggle{min-width:6.5em;min-height:44px;white-space:nowrap}
-.plan-fullscreen .week-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-.plan-fullscreen .week-day>.grid2{grid-template-columns:minmax(0,1fr)}
-.plan-fullscreen .week-day>.grid2>.stack{gap:4px}
-.plan-fullscreen .week-item{min-height:44px;gap:6px}
-.plan-fullscreen .week-item .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.plan-fullscreen .week-item .row-detail{max-width:none;white-space:nowrap}
-@media(min-width:1200px){
-  .plan-fullscreen .week-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+.dense-only{display:none}
+.plan-fullscreen .dense-only{display:block}
+.plan-fullscreen span.dense-only{display:inline}
+.plan-fullscreen .split-only{display:none}
+.plan-fullscreen [data-view="all"],.plan-fullscreen [data-view="cal"]{gap:6px}
+.plan-fullscreen [data-view="all"]>.page-whisper,.plan-fullscreen [data-view="cal"]>.page-whisper{display:none}
+.is-desktop:has(>.plan-fullscreen){gap:6px;padding-block-start:6px}
+.plan-fullscreen .desktop-right{padding:8px}
+@media(pointer:fine){
+  .is-desktop:has(>.plan-fullscreen):has([data-view="all"])>.home-actions{padding-block-end:3px}
+  .is-desktop:has(>.plan-fullscreen):has([data-view="all"])>.home-actions .iconbtn,
+  .plan-fullscreen .task-toolbar :is(.chip,input){min-height:34px;height:34px;padding-block:2px}
+}
+.task-toolbar,.split-only{display:contents}
+.plan-fullscreen .task-toolbar{display:flex;align-items:center;gap:8px;min-width:0}
+.plan-fullscreen .task-toolbar>.chips{flex:none;gap:4px}
+.plan-fullscreen .task-toolbar .chip{padding-inline:8px}
+.task-toolbar .search{min-width:0;flex:none}
+.plan-fullscreen .task-toolbar .search{flex:1}
+@media(pointer:fine){
+  .is-desktop:has(>.plan-fullscreen[data-density="compact"] [data-view="all"]){gap:2px;padding-block-start:2px}
+  .plan-fullscreen[data-density="compact"] .dense-task-table thead th{height:26px}
+  .plan-fullscreen[data-density="compact"] .dense-task-table thead th button{min-height:25px}
+  .plan-fullscreen[data-density="compact"] [data-view="all"]{gap:2px;padding-block:4px}
+  .plan-fullscreen[data-density="compact"] .dense-filters :is(select,input[type="date"]){height:30px}
+  .plan-fullscreen[data-density="compact"] .dense-inline-error:empty{display:none}
+  .plan-fullscreen[data-density="compact"] .dense-filters{gap:4px 6px}
+  .plan-fullscreen[data-density="compact"] .dense-filters select{max-width:118px}
+  .plan-fullscreen[data-density="compact"] .dense-filters input[type="date"]{width:118px}
+}
+.plan-fullscreen .dense-task-filters{position:sticky;top:0;z-index:4;background:var(--bg)}
+.dense-filters{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap;font-size:13px}
+.dense-filters label{display:inline-flex;align-items:center;gap:4px}
+.dense-filters select,.dense-filters input,.dense-table input{
+  min-width:0;max-width:100%;background:var(--card);border:1px solid var(--control);border-radius:5px;padding:2px 4px
+}
+.dense-filters select{max-width:145px}
+.dense-filters select,.dense-filters input[type="date"]{height:34px}
+.dense-filters input[type="date"]{width:125px}
+.dense-filters input[type="checkbox"]{margin:0}
+.dense-count{margin:0;color:var(--sub);font-size:13px}
+.dense-table-frame{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:clip}
+.dense-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:13px;line-height:1.25;text-align:left;--dense-row:32px}
+[data-density="comfortable"] .dense-table{--dense-row:46px;font-size:14px}
+.dense-table td,.dense-table th{height:var(--dense-row);padding:0 4px;border-bottom:1px solid var(--line)}
+.dense-table tr:last-child td{border-bottom:0}
+.dense-table thead th{position:sticky;top:0;z-index:2;background:var(--soft);color:var(--sub);font-weight:600}
+.dense-task-table thead th{position:static}
+.dense-table .dense-group th{background:var(--soft);color:var(--sub)}
+.dense-table :is(button,label){min-width:0;width:100%;min-height:calc(var(--dense-row) - 1px);padding:0 2px;
+  display:flex;align-items:center;gap:4px;white-space:nowrap;border:0;background:transparent;text-align:left;font-size:inherit}
+.dense-table label,.dense-table .dense-action{justify-content:center}
+.dense-table button:hover{background:var(--soft);text-decoration:underline}
+.dense-table td>span,.dense-table button>span{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dense-table .dense-category{display:flex;align-items:center;gap:4px}
+.dense-table .dense-edit{display:flex;align-items:center;gap:2px;min-height:var(--dense-row)}
+.dense-edit input{flex:1;width:100%;font-size:inherit}
+.dense-edit button{width:auto;flex:none}
+.dense-inline-error{margin:0}
+.dense-table .item-late{color:var(--bad)}
+.dense-table .item-done{color:var(--ok)}
+.dense-table td.dense-title{font-weight:600}
+.dense-table .dense-check{width:54px}
+.dense-table .dense-area{width:15%}
+.dense-table .dense-course{width:12%}
+.dense-table .dense-due{width:15%}
+.dense-table .dense-start{width:13%}
+.dense-table .dense-min{width:10%}
+.dense-table .dense-state{width:66px}
+.dense-table .dense-actions{width:54px}
+.plan-fullscreen .week-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+.plan-fullscreen .week-grid .week-plan,.plan-fullscreen .week-grid .section-heading{display:none}
+.dense-week{--hour-size:60px;--axis:50px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+[data-density="comfortable"] .dense-week{--hour-size:80px}
+.dense-week-head,.dense-week-lanes,.dense-week-all-day{display:grid;grid-template-columns:var(--axis) repeat(7,minmax(0,1fr))}
+.dense-week-head{position:sticky;top:0;z-index:3;background:var(--card);border-radius:10px 10px 0 0}
+.dense-week-head>* ,.dense-week-all-day>*{border-bottom:1px solid var(--line);min-width:0;padding:3px 4px}
+.dense-week-head button,.dense-week-all-day button{width:100%;text-align:left;min-height:34px}
+.dense-week-all-day button,.dense-week-block{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dense-week-all-day>div,.dense-week-lane{border-left:1px solid var(--line)}
+.dense-week-lanes{height:calc(var(--hours) * var(--hour-size))}
+.dense-week-axis,.dense-week-lane{position:relative}
+.dense-week-lane{background:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px var(--hour-size))}
+.dense-week-axis span{position:absolute;top:calc(var(--hour) * var(--hour-size));right:4px;font-size:12px;font-variant-numeric:tabular-nums}
+.dense-week-block{position:absolute;top:calc(var(--start) * var(--hour-size));height:calc(var(--length) * var(--hour-size));
+  left:calc(var(--lane,0) * 100% + 1px);width:calc(var(--width,1) * 100% - 2px);z-index:1;
+  background:var(--card);color:var(--ink);border:1px solid var(--control);border-left:3px solid var(--category);
+  border-radius:4px;padding:0 3px;text-align:left;font-size:12px;box-shadow:0 1px 2px #0002}
+.dense-week-block[data-reservation]{z-index:0;background:color-mix(in srgb,var(--category) 15%,var(--card));border-style:dashed}
+.dense-week-block[data-done]{color:var(--ok)}
+.dense-week-block:focus-visible{z-index:2;outline-offset:-2px}
+.dense-week-label{font-size:12px;color:var(--sub)}
+.dense-school .dense-table th:nth-child(2){width:22%}
+.dense-school .dense-table th:first-child{width:17%}
+.dense-school .dense-table th:nth-child(5){width:15%}
+.dense-week-course{display:block;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:1.2}
+@media(pointer:coarse){
+  .dense-table{--dense-row:45px}
+  .dense-filters select,.dense-filters input[type="date"],.dense-week-head button,.dense-week-all-day button{min-height:44px}
 }
 .paper-grain{position:fixed;inset:0;width:100%;height:100%;opacity:.055;pointer-events:none;z-index:35}
 .home-date{display:grid;gap:2px}
@@ -1225,6 +1316,8 @@ window.lifeOSSelectPage=async (page,refreshCalendar=false)=>{
 /* ---------- views ---------- */
 const planFullscreenKey=()=>userKey("planFullscreen");
 const planFullscreen=()=>load(planFullscreenKey(),false)===true;
+const planningDensityKey=()=>userKey("planningDensity");
+const planningDensity=()=>load(planningDensityKey(),"compact")==="comfortable"?"comfortable":"compact";
 function planFullscreenButton(){
   return desktopMedia?.matches?'<button type="button" class="iconbtn plan-fullscreen-toggle" data-act="plan-fullscreen" aria-keyshortcuts="F" hidden>全屏</button>':"";
 }
@@ -1241,6 +1334,7 @@ function paintPlanFullscreen(){
   button.hidden=!available;
   button.textContent=active?"退出全屏":"全屏";
   home.hidden=active;
+  grid.dataset.density=planningDensity();
   if(active) grid.classList.add("plan-fullscreen");
   else grid.classList.remove("plan-fullscreen");
   if(focusWasInHome) button.focus({preventScroll:true});
@@ -1255,7 +1349,7 @@ function togglePlanFullscreen(){
   return true;
 }
 addEventListener("storage",event=>{
-  if(S.user&&event.key==="los."+planFullscreenKey()) paintPlanFullscreen();
+  if(S.user&&[planFullscreenKey(),planningDensityKey()].some(key=>event.key==="los."+key)) paintPlanFullscreen();
 });
 
 function render(swapped=false){
@@ -2202,6 +2296,194 @@ async function wishAction(a,v){
 const allTasks=()=>S.tasks.filter(t=>visibleTask(t)&&t.kind!=="routine");
 const taskStatusCount=(tasks,status)=>tasks.filter(t=>status==="todo"?["todo","doing"].includes(t.status):t.status===status).length;
 
+const DENSE_TASK_COLUMNS=[
+  ["check","完成"],["title","标题"],["area","大类 / 小类"],["course","课程"],["due","截止"],
+  ["start","开始时间"],["min","时长"],["state","状态"],["actions","操作"]
+];
+const DENSE_TASK_STATES=[["","全部状态"],["todo","待办"],["doing","进行中"],["late","已过期"],
+  ["submitted","已交"],["done","已完成"],["inbox","收件箱"],["someday","以后再说"]];
+const denseTaskKey=()=>userKey("denseTasks");
+const denseTaskDraftKey=()=>userKey("denseTaskEdit");
+const denseTaskState=()=>({sort:"due",group:"",...load(denseTaskKey(),{})});
+const denseCourse=t=>schoolTask(t)?schoolDisplayCourse(t):"";
+function denseTaskStatus(t,now){
+  if(t.submitted_at) return "submitted";
+  if(t.status==="done") return "done";
+  return dueOrder(t)<now?"late":t.status;
+}
+function denseDueDate(t){
+  return Number.isFinite(dueOrder(t))?ymd(new Date(t.due_at)):"";
+}
+function denseDueInput(t){
+  if(!denseDueDate(t)) return "";
+  const due=new Date(t.due_at);
+  return denseDueDate(t)+"T"+pad(due.getHours())+":"+pad(due.getMinutes());
+}
+function denseTaskFilters(tasks){
+  const f=denseTaskState(), courses=[...new Set(tasks.map(denseCourse).filter(Boolean))].sort();
+  const select=(key,label,options)=>`<label>${label}<select data-dense-filter="${key}" aria-label="${label}">${selectOptions(options,f[key]||"")}</select></label>`;
+  return `<div class="dense-only dense-task-filters"><div class="dense-filters" aria-label="全屏任务筛选">
+    ${select("area","大类",[["","全部大类"],...CATEGORY_DEFAULTS.map(([key,label])=>[key,categoryGroupName(key,label)])])}
+    ${select("course","课程",[["","全部课程"],...courses.map(course=>[course,schoolCourseLabel(course)])])}
+    ${select("state","状态",DENSE_TASK_STATES)}
+    <label>截止从<input type="date" data-dense-filter="from" value="${esc(f.from||"")}"></label>
+    <label>至<input type="date" data-dense-filter="to" aria-label="截止至" value="${esc(f.to||"")}"></label>
+    ${select("group","分组",[["","不分组"],["due","按截止日期"],["area","按大类"]])}
+    <label><input type="checkbox" data-dense-filter="hideDone" ${f.hideDone?"checked":""}>隐藏已完成</label>
+    <label><input type="checkbox" data-dense-filter="hideOverdue" ${f.hideOverdue?"checked":""}>隐藏已过期</label>
+  </div></div>`;
+}
+function denseTaskResults(tasks){
+  const f=denseTaskState(), now=Date.now(), draft=load(denseTaskDraftKey(),null), groups=new Map();
+  const caption=t=>DENSE_TASK_STATES.find(([key])=>key===denseTaskStatus(t,now))?.[1]||t.status;
+  const category=t=>areaGroup(taskCategory(t));
+  const categoryTitle=t=>categoryGroupName(category(t),CATEGORY_DEFAULTS.find(([key])=>key===category(t))?.[1]||"其他");
+  const sortValue={
+    check:t=>t.status==="done"?1:0,title:t=>t.title,area:t=>categoryTitle(t)+" "+categoryLabel(t.area),
+    course:t=>denseCourse(t)||null,due:t=>Number.isFinite(dueOrder(t))?dueOrder(t):null,
+    start:t=>t.plan_date&&t.plan_start?t.plan_date+" "+t.plan_start:null,min:t=>t.est_min??0,state:caption
+  };
+  const value=sortValue[f.sort]||sortValue.due;
+  const rows=tasks.filter(t=>{
+    const due=denseDueDate(t), state=denseTaskStatus(t,now);
+    return (!f.area||category(t)===f.area)&&(!f.course||denseCourse(t)===f.course)&&(!f.state||state===f.state)&&
+      (!f.hideDone||!["done","submitted"].includes(state))&&(!f.hideOverdue||state!=="late")&&
+      (!(f.from||f.to)||!!due&&(!f.from||due>=f.from)&&(!f.to||due<=f.to))&&
+      matchesSearch([t.title,t.notes,t.next_step,categoryTitle(t),categoryLabel(t.area),denseCourse(t)?schoolCourseLabel(denseCourse(t)):""].join(" "),S.all.q);
+  }).sort((a,b)=>{
+    const x=value(a), y=value(b);
+    if(x==null||y==null) return Number(x==null)-Number(y==null);
+    const order=typeof x==="number"?x-y:String(x).localeCompare(y,"zh",{numeric:true});
+    return order*(f.desc?-1:1)||a.title.localeCompare(b.title,"zh")||a.id.localeCompare(b.id);
+  });
+  for(const t of rows){
+    const key=f.group==="due"?denseDueDate(t)||"none":f.group==="area"?category(t):"";
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(t);
+  }
+  const head=DENSE_TASK_COLUMNS.map(([key,label])=>{
+    const sort=f.sort===key?(f.desc?"descending":"ascending"):"";
+    return `<th class="dense-${key}" scope="col"${sort?` aria-sort="${sort}"`:""}>${key==="actions"?label:
+      `<button type="button" data-act="dense-sort" data-v="${key}">${label}${sort?(f.desc?" ↓":" ↑"):""}</button>`}</th>`;
+  }).join("");
+  const bodies=[...groups].sort(([a],[b])=>f.group==="due"?Number(a==="none")-Number(b==="none")||a.localeCompare(b)*(f.sort==="due"&&f.desc?-1:1):
+    f.group==="area"?CATEGORY_DEFAULTS.findIndex(([key])=>key===a)-CATEGORY_DEFAULTS.findIndex(([key])=>key===b):0)
+    .map(([key,items])=>{
+      const ref=f.group+"."+key, folded=!!f.folded?.[ref];
+      const name=f.group==="due"?(key==="none"?"无截止日期":key):categoryTitle(items[0]);
+      return `<tbody>${f.group?`<tr class="dense-group"><th scope="rowgroup" colspan="9"><button type="button" data-act="dense-fold" data-v="${esc(ref)}" aria-expanded="${!folded}">${folded?"▸":"▾"} ${esc(name)} · ${items.length} 件</button></th></tr>`:""}
+        ${folded?"":items.map(t=>denseTaskRow(t,draft,now,caption(t),categoryTitle(t))).join("")}</tbody>`;
+    }).join("");
+  const keptDraft=draft&&!rows.some(t=>t.id===draft.id&&!f.folded?.[f.group+"."+(f.group==="due"?denseDueDate(t)||"none":category(t))]);
+  return `<div class="dense-only"><p class="dense-count" role="status">${rows.length} / ${tasks.length} 件</p>
+    ${keptDraft?'<p class="sub">编辑草稿已保留。显示该任务后可以继续。 <button class="iconbtn" data-act="dense-cancel">取消草稿</button></p>':""}
+    <p class="err dense-inline-error" role="status"></p>
+    ${rows.length?`<div class="dense-table-frame"><table class="dense-table dense-task-table" aria-label="任务表格"><thead><tr>${head}</tr></thead>${bodies}</table></div>`:
+      listEmpty(tasks.length,"没有符合筛选条件的任务。可调整搜索或筛选。","这里还没有任务。点「新建」添加一件。")}</div>`;
+}
+function denseTaskRow(t,draft,now,status,group){
+  const id=esc(t.id), title=esc(t.title), course=denseCourse(t);
+  const isDone=t.status==="done", plan=t.plan_date?(t.plan_date.slice(5)+(t.plan_start?" "+t.plan_start.slice(0,5):" · 未定时")):"—";
+  function cell(field,label,value){
+    if(draft?.id===t.id&&draft.field===field){
+      const types={title:'type="text" maxlength="300" required',due:'type="datetime-local"',start:'type="time"',min:'type="number" min="0" max="1440" required'};
+      return `<form class="dense-edit" data-dense-edit="${id}" aria-label="编辑 ${label}">
+        <div style="flex:1;min-width:0">${field==="start"?`<input type="date" name="day" value="${esc(draft.day)}" aria-label="安排日期">`:""}
+        <input ${types[field]} name="value" value="${esc(draft.value)}" aria-label="${label}"></div>
+        <button type="submit" aria-label="保存 ${label}" title="保存">✓</button>
+        <button type="button" data-act="dense-cancel" aria-label="取消编辑" title="取消">×</button></form>`;
+    }
+    const attrs=`data-id="${id}" data-v="${field}"`;
+    return field==="title"?
+      `<button type="button" data-act="dense-title" data-dense-title ${attrs} title="${title}" aria-label="编辑标题 ${title}"><span>${title}</span></button>`:
+      `<button type="button" data-act="dense-edit" ${attrs} title="${esc(value)}" aria-label="编辑${label} ${title}"><span>${esc(value)}</span></button>`;
+  }
+  return `<tr data-dense-task="${id}">
+    <td><label><input type="checkbox" data-dense-done="${id}" aria-label="完成 ${title}" ${isDone?"checked":""}></label></td>
+    <td class="dense-title">${cell("title","标题",t.title)}</td>
+    <td><span class="dense-category" title="${esc(group+" / "+categoryLabel(t.area))}">${areaDot(taskCategory(t))}<span>${esc(group+" / "+categoryLabel(t.area))}</span></span></td>
+    <td><span title="${esc(course?schoolCourseLabel(course):"")}">${esc(course?schoolCourseLabel(course):"—")}</span></td>
+    <td>${cell("due","截止",denseDueDate(t)?denseDueInput(t).replace("T"," "):"—")}</td>
+    <td>${cell("start","开始时间",plan)}</td><td>${cell("min","时长",(t.est_min||0)+" 分钟")}</td>
+    <td><span class="${denseTaskStatus(t,now)==="late"?"item-late":isDone||t.submitted_at?"item-done":""}">${esc(status)}</span></td>
+    <td><button class="dense-action" type="button" data-act="${course?"school-edit":"edit"}" data-id="${id}" aria-label="详情 ${title}">详情</button></td>
+  </tr>`;
+}
+function paintDenseTasks(){
+  const host=$("#dense-task-results");
+  if(host) host.innerHTML=denseTaskResults(allTasks());
+}
+function denseTaskError(message){
+  const target=$(".dense-inline-error");
+  if(target) target.textContent=message;
+}
+function denseTaskCancel(draft){
+  save(denseTaskDraftKey(),null);paintDenseTasks();
+  if(!draft) return;
+  [...document.querySelectorAll('[data-act="dense-edit"],[data-dense-title]')]
+    .find(button=>button.dataset.id===draft.id&&button.dataset.v===draft.field)?.focus({preventScroll:true});
+}
+const denseTaskValue=(t,field)=>({title:t.title,due:denseDueInput(t),start:t.plan_start?.slice(0,5)||"",min:t.est_min??0})[field];
+function denseTaskEdit(id,field){
+  const t=S.tasks.find(t=>t.id===id), current=load(denseTaskDraftKey(),null);
+  if(!t||S.busy) return;
+  if(current&&(current.id!==id||current.field!==field)) return denseTaskError("请先保存或取消当前草稿。");
+  const value=denseTaskValue(t,field);
+  const before=field==="due"?t.due_at??null:field==="start"?t.plan_start??null:value;
+  save(denseTaskDraftKey(),current||{id,field,value,before,day:t.plan_date||"",originalDay:t.plan_date||""});
+  paintDenseTasks();
+  $('.dense-edit [name="value"]')?.focus({preventScroll:true});
+}
+async function denseSaveTask(form){
+  const draft=load(denseTaskDraftKey(),null);
+  if(!draft||draft.id!==form.dataset.denseEdit||S.busy) return;
+  const {id,field}=draft, value=form.querySelector('[name="value"]').value, day=form.querySelector('[name="day"]')?.value||"";
+  const t=S.tasks.find(t=>t.id===id);
+  if(!t) return denseTaskError("任务已经移除。");
+  const current=denseTaskValue(t,field);
+  const before=field==="due"?t.due_at??null:field==="start"?t.plan_start??null:current;
+  if(before!==draft.before||(field==="start"&&(t.plan_date||"")!==draft.originalDay)){
+    return denseTaskError("这一栏已在别处更新。草稿已保留，请核对后重新编辑。");
+  }
+  if(String(current)===value&&(field!=="start"||day===draft.originalDay)){
+    return denseTaskCancel(draft);
+  }
+  const columns={title:"title",due:"due_at",start:"plan_start",min:"est_min"};
+  const parsed=field==="due"&&value?new Date(value):null;
+  const data={[columns[field]]:field==="title"?value.trim():field==="min"?Number(value):field==="due"?parsed?.toJSON()??null:value||null};
+  if(field==="title"&&!data.title||field==="min"&&(value===""||!Number.isInteger(data.est_min)||data.est_min<0||data.est_min>1440)||
+    field==="due"&&value&&!data.due_at||field==="start"&&value&&!day) return denseTaskError("请核对输入。安排开始时间时需要选择日期。");
+  if(field==="start"){
+    data.plan_date=day||null;
+    if(day&&t.status==="inbox") data.status="todo";
+  }
+  if(field==="due") data.quadrant=quadrant({...t,...data});
+  if(!beginWrite()) return;
+  const user=S.user, key=denseTaskDraftKey(), controls=[...form.querySelectorAll("input,button")];
+  controls.forEach(control=>{control.disabled=true;});
+  let message="";
+  try{
+    let query=sb.from("tasks").update(data).eq("id",id);
+    if(t.updated_at) query=query.eq("updated_at",t.updated_at);
+    const row=await q(query.select().maybeSingle(),"任务没有保存");
+    if(S.user!==user) return;
+    if(!row){
+      message="任务已在别处更新。草稿仍在，刷新后可核对。";
+      return;
+    }
+    const offset=scrollY;
+    upsertLocal(row);save(key,null);setPick(0);render();scrollTo(0,offset);
+    toast("已保存");
+  }catch{
+    message="任务没有保存，草稿已保留。";
+  }finally{
+    if(S.user===user){
+      S.busy=false;
+      controls.forEach(control=>{control.disabled=false;});
+      if(message) denseTaskError(message);
+    }
+  }
+}
 function allResults(tasks){
   const f=S.all, ql=f.q.trim().toLowerCase();
   let ts=tasks.filter(t=>(f.status==="all"||(f.status==="todo"?["todo","doing"].includes(t.status):t.status===f.status))&&areaMatches(f.area,t.area,t)&&(!ql||(t.title+" "+t.notes).toLowerCase().includes(ql)));
@@ -2216,6 +2498,7 @@ function allResults(tasks){
 function refreshTaskSearch(){
   const tasks=allTasks();
   $("#all-results").innerHTML=allResults(tasks);
+  paintDenseTasks();
   for(const [status,label] of STATUS){
     $(`[data-act="fstatus"][data-v="${status}"]`).textContent=`${label} ${taskStatusCount(tasks,status)}`;
   }
@@ -2228,15 +2511,17 @@ function allView(){
   const f=S.all, tasks=allTasks(), byQuadrant=load(userKey("byQuadrant"),false);
   return `<div class="top"><button class="iconbtn" data-act="home">‹ 返回</button><h1 class="date view-heading">全部任务</h1><button class="btn primary small workspace-primary" data-act="new">${uiIcon("plus")}新建</button>${planFullscreenButton()}</div>
     ${pageNote("all")}
-    <div class="chips">${[["projects","项目","folder"],["routines","每日例行","life"],["wishes","心愿单","star"],["task-import","导入","download"]].map(([action,label,icon])=>
+    <div class="task-toolbar"><div class="chips">${[["projects","项目","folder"],["routines","每日例行","life"],["wishes","心愿单","star"],["task-import","导入","download"]].map(([action,label,icon])=>
       `<button class="chip entry-icon" data-act="${action}">${uiIcon(icon)}${label}</button>`).join("")}</div>
-    <div class="search"><input class="f" id="allq" placeholder="搜索" value="${esc(f.q)}" aria-label="搜索任务"></div>
+    <div class="search"><input class="f" id="allq" placeholder="搜索" value="${esc(f.q)}" aria-label="搜索任务"></div></div>
+    <div class="split-only">
     ${viewDetails("all-filters","筛选与排序",`
     <div class="chips" role="group" aria-label="状态"><button class="chip" data-act="fstatus" data-v="all" aria-pressed="${f.status==="all"}">所有状态</button>${STATUS.map(([k,l])=>`<button class="chip" data-act="fstatus" data-v="${k}" aria-pressed="${f.status===k}">${l} ${taskStatusCount(tasks,k)}</button>`).join("")}</div>
     <div class="chips" role="group" aria-label="类别">${categoryFilters("farea",f.area,"全部类别")}</div>
     <div class="chips"><button class="chip" data-act="fsort" data-v="due" aria-pressed="${f.sort==="due"}">按截止排</button><button class="chip" data-act="fsort" data-v="new" aria-pressed="${f.sort==="new"}">最新的在前</button></div>
     <div class="chips">${actionButton("quadrants",byQuadrant?"列表视图":"四象限")}<button class="chip" data-act="filter-expired" aria-pressed="${!!f.hideExpired}">隐藏过期任务</button></div>`)}
-    <div id="all-results" class="stack">${allResults(tasks)}</div>`;
+    <div id="all-results" class="stack">${allResults(tasks)}</div></div>
+    ${desktopMedia?.matches?denseTaskFilters(tasks)+`<div id="dense-task-results">${denseTaskResults(tasks)}</div>`:""}`;
 }
 
 /* ---------- calendar: plan vs record ---------- */
@@ -2350,7 +2635,7 @@ const categoryMembers=()=>[...new Set([...CAL_AREAS.map(([a])=>a),...WEEKLY_AREA
   ...S.tasks.map(t=>t.area),...(S.rec.events||[]).map(e=>e.area),...schoolTasks().map(t=>taskCategory(t)),
   ...(S.schoolManifest||[]).map(row=>"course:"+row.course_key),...(S.schoolLegacy||[]).map(row=>"course:"+schoolManifestKey(row.course))])].filter(Boolean).sort((a,b)=>a.localeCompare(b,"zh"));
 const defaultCategoryLabel=a=>courseArea(a)?schoolCourseLabel(schoolManifest(a.slice(7))?.code||a.slice(7).toUpperCase()):areaLabel(a);
-const categoryLabel=a=>areaConfig().labels?.[a]||defaultCategoryLabel(a);
+const categoryLabel=a=>courseArea(a)?defaultCategoryLabel(a):areaConfig().labels?.[a]||defaultCategoryLabel(a);
 const taskCategory=t=>{
   const course=schoolTask(t)?schoolDisplayCourse(t):UNCLASSIFIED_COURSE;
   return course===UNCLASSIFIED_COURSE?t.area:"course:"+schoolManifestKey(course);
@@ -2599,23 +2884,94 @@ function calendarTools(){
       <button class="chip" data-act="cal-hide" aria-pressed="${f.hideDone}">隐藏已完成</button></div></details>`;
 }
 const calendarEventAction=e=>!e.reservation?"event-edit":e.kind==="shift"?"weekly-shift":e.kind==="fixed"?"weekly-override":"weekly-settings";
+function denseWeek(days,itemsByDay,ready,failed){
+  const minute=value=>{
+    const n=hm(value);
+    return Number.isFinite(n)&&n>=0&&n<=1440?n:null;
+  };
+  const configuredStart=Math.min(1380,minute(S.settings?.day_start)??420), sleep=minute(S.settings?.sleep_time)??1440;
+  const timedByDay=itemsByDay.map(items=>items.flatMap(item=>{
+    const start=minute(item.start);
+    if(start==null||start===1440) return [];
+    const end=item.minutes!=null?start+(item.minutes>0?item.minutes:30):minute(item.end);
+    return [{...item,startMinute:start,endMinute:Math.min(1440,end>start?end:start+30)}];
+  }));
+  const timed=timedByDay.flat();
+  const first=Math.floor(Math.min(configuredStart,...timed.map(item=>item.startMinute))/60);
+  const last=Math.min(24,Math.ceil(Math.max(configuredStart+60,sleep>configuredStart?sleep:1440,...timed.map(item=>item.endMinute))/60));
+  const label=day=>day.slice(5)+" 周"+WD[dayStart(day).getDay()];
+  const axis=Array.from({length:last-first+1},(_,hour)=>
+    `<span style="--hour:${hour}">${pad(first+hour)}:00</span>`).join("");
+  const allDay=itemsByDay.map((items,index)=>[
+    ...items.filter(item=>minute(item.start)==null||minute(item.start)===1440),
+    ...schoolDayTasks(days[index],calendarFilter()).map(t=>({id:t.id,title:"截止 · "+schoolItemTitle(t),
+      detail:schoolCourseLabel(schoolDisplayCourse(t)),act:"school-edit"}))
+  ]);
+  return `<section class="dense-only" aria-label="周历时间格">
+    ${!timed.length&&!allDay.some(items=>items.length)&&ready?'<p class="sub">本周没有符合条件的安排。</p>':""}
+    ${!ready&&!failed?'<p class="sub">正在同步本周固定日程。</p>':""}
+    <div class="dense-week" style="--hours:${last-first}">
+      <div class="dense-week-head"><span class="dense-week-label">时间</span>${days.map(day=>
+        `<button class="iconbtn" data-act="cal-select-day" data-v="${day}"${day===today()?' aria-current="date"':""}>${label(day)}</button>`).join("")}</div>
+      <div class="dense-week-all-day"><span class="dense-week-label">全天 / 待安排</span>${allDay.map((items,i)=>
+        `<div aria-label="${label(days[i])} 全天或待安排">${items.map(item=>`<button class="iconbtn"
+          data-act="${item.act}" data-id="${esc(item.id)}" data-v="${esc(item.id)}" title="${esc([item.title,item.detail].filter(Boolean).join(" · "))}">${esc(item.title)}${item.detail?`<span class="dense-week-course">${esc(item.detail)}</span>`:""}</button>`).join("")}</div>`).join("")}</div>
+      <div class="dense-week-lanes"><div class="dense-week-axis" aria-hidden="true">${axis}</div>${timedByDay.map((items,i)=>
+        `<div class="dense-week-lane" aria-label="${label(days[i])}" data-dense-day="${days[i]}">${denseWeekBlocks(items,first*60)}</div>`).join("")}</div>
+    </div></section>`;
+}
+function denseWeekBlocks(items,first){
+  const rows=items.filter(item=>!item.reservation).sort((a,b)=>a.startMinute-b.startMinute||b.endMinute-a.endMinute);
+  const reservations=items.filter(item=>item.reservation);
+  const lanes=[], groups=[];
+  let group=[], until=0;
+  for(const row of rows){
+    if(row.startMinute>=until){
+      if(group.length) groups.push({group,width:lanes.length});
+      group=[];lanes.length=0;
+    }
+    let lane=lanes.findIndex(end=>end<=row.startMinute);
+    if(lane<0) lane=lanes.length;
+    lanes[lane]=row.endMinute;
+    until=Math.max(until,row.endMinute);
+    group.push({...row,lane});
+  }
+  if(group.length) groups.push({group,width:lanes.length});
+  const block=(item,lane=0,width=1)=>{
+    const start=(item.startMinute-first)/60, duration=(item.endMinute-item.startMinute)/60;
+    const times=clockLabel(item.startMinute)+"–"+clockLabel(item.endMinute);
+    const label=[times+" "+item.title,item.detail].filter(Boolean).join(" · ")+(item.reservation?" · 固定时段":item.done?" · 已完成":"");
+    const shortCourse=item.detail&&duration<0.45;
+    const title=shortCourse?item.detail+" · "+item.title:item.title;
+    return `<button type="button" class="dense-week-block" data-act="${item.act}" data-id="${esc(item.id)}" data-v="${esc(item.id)}"
+      ${item.reservation?"data-reservation":""} ${item.done?"data-done":""} title="${esc(label)}" aria-label="${esc(label)}"
+      style="--category:${groupStyle(areaGroup(item.area))};--start:${start};--length:${duration};--lane:${lane};--width:${width}">${esc(title)}${item.detail&&!shortCourse?`<span class="dense-week-course">${esc(item.detail)}</span>`:""}</button>`;
+  };
+  return reservations.map(row=>block(row)).join("")+
+    groups.flatMap(({group,width})=>group.map(row=>block(row,row.lane/width,1/width))).join("");
+}
 function weekView(){
   const days=weekDays(calendarDay()), record=S.rec, f=calendarFilter();
   const ready=record.day===calendarDay()&&!!record.usage&&!record.error, failed=record.day===calendarDay()&&record.error;
+  const itemsByDay=days.map(day=>{
+    const planned=S.tasks.filter(t=>t.plan_date===day&&calendarTask(t,f));
+    const fixed=ready?record.events.filter(e=>eventOn(e,day)&&areaMatches(f.area,e.area)):[];
+    return [...planned.map(t=>({id:t.id,title:t.title,area:taskCategory(t),start:t.plan_start,
+      detail:schoolTask(t)?schoolCourseLabel(schoolDisplayCourse(t)):"",minutes:t.est_min??0,act:"edit",done:t.status==="done"})),
+      ...fixed.map(e=>({id:e.id,title:e.title,area:e.area,start:e.start_time,end:e.end_time,reservation:e.reservation,act:calendarEventAction(e)}))]
+      .sort((a,b)=>(hm(a.start)??1440)-(hm(b.start)??1440));
+  });
   return `${calendarHeading(calendarDay(),true)}${pageNote("cal")}${calendarTools()}<div class="chips">${weeklyCalendarHint(days,ready)}</div>
     ${failed?`<p class="sub">没读到这一周的记录。 ${actionButton("retry-record","重试")}</p>`:""}
-    <div class="week-grid">${days.map(day=>{
-      const planned=S.tasks.filter(t=>t.plan_date===day&&calendarTask(t,f));
-      const fixed=ready?record.events.filter(e=>eventOn(e,day)&&areaMatches(f.area,e.area)):[];
-      const items=[...planned.map(t=>({id:t.id,title:t.title,area:taskCategory(t),start:t.plan_start,act:"edit",done:t.status==="done"})),
-        ...fixed.map(e=>({id:e.id,title:e.title,area:e.area,start:e.start_time,end:e.end_time,act:calendarEventAction(e)}))];
-      items.sort((a,b)=>(hm(a.start)??1440)-(hm(b.start)??1440));
+    ${desktopMedia?.matches?denseWeek(days,itemsByDay,ready,failed):""}
+    <div class="week-grid">${days.map((day,i)=>{
+      const items=itemsByDay[i];
       const {fun,work}=ready?calendarRecords(day,record):{};
       return `<section class="focus week-day"${day===today()?' data-today="true"':""}>
         <h2 class="section-heading"><button class="row week-date" data-act="cal-select-day" data-v="${day}"${day===today()?' aria-current="date"':""}><time datetime="${day}">${day.slice(5)} 周${WD[dayStart(day).getDay()]}</time>${uiIcon("next")}</button></h2>
         <div class="week-plan"><p class="label">计划 · ${items.length}</p>
         ${items.length?items.map(item=>calendarRow({...item,status:item.done?"已完成":""})).join(""):`<p class="sub">${failed?"固定日程读取失败":!ready?"等待读取固定日程":f.area||f.hideDone?"没有符合筛选条件的安排":"没有安排"}</p>`}</div>
-        <div class="week-record"><p class="label">记录</p>${ready?`<p class="sub">做事 ${fmtMin(Math.round(work))} · 娱乐 ${fmtMin(Math.round(fun))}</p>${macScreenTimeSummary(day,record,false)}`:`<p class="sub">${failed?"读取失败":"正在读取…"}</p>`}</div>${schoolCalendar(day,f)}</section>`;
+        <div class="week-record"><p class="label"><span class="dense-only">${day.slice(5)} </span>记录</p>${ready?`<p class="sub">做事 ${fmtMin(Math.round(work))} · 娱乐 ${fmtMin(Math.round(fun))}</p>${macScreenTimeSummary(day,record,false)}`:`<p class="sub">${failed?"读取失败":"正在读取…"}</p>`}</div>${schoolCalendar(day,f)}</section>`;
     }).join("")}</div>`;
 }
 function eventSheet(event){
@@ -2853,14 +3209,15 @@ function schoolManifestCode(value){
   const name=schoolName(value,"课程代码"), code=courseCode(name.toUpperCase());
   return code?.index===0?(code[1]+"-"+code[2]).toUpperCase():name;
 }
-const schoolManifestKey=course=>schoolKey(schoolManifestCode(course));
+const schoolManifestKey=course=>course?schoolKey(schoolManifestCode(course)):"";
 const schoolManifest=course=>(S.schoolManifest||[]).find(row=>row.course_key===schoolManifestKey(course))?.details;
 const schoolFileKey=f=>JSON.stringify([f.type,schoolKey(f.title),f.type==="Course Outline"?null:f.week||null,f.filled]);
 function schoolCourseLabel(course){
   const data=schoolManifest(course);
-  if(!data) return course;
-  return data.name&&schoolKey(data.name)!==schoolKey(data.code)?
-    (schoolKey(data.name).startsWith(schoolKey(data.code)+" ")?data.name:data.code+" "+data.name):data.code;
+  if(!data) return course||"";
+  const name=data.course_name||data.name;
+  if(!name||schoolKey(name)===schoolKey(data.code)) return course.length>data.code.length?course:data.code;
+  return schoolKey(name).startsWith(schoolKey(data.code)+" ")?name:data.code+" "+name;
 }
 const optionalSchoolText=(value,label,max)=>value==null||value===""?undefined:schoolName(value,label,max);
 function schoolSourcePercent(value,label){
@@ -2987,9 +3344,9 @@ function schoolManifestSheet(){
 function schoolDisplayCourse(task){
   const course=schoolCourse(task);
   if(course!==UNCLASSIFIED_COURSE||!task.due_at||!S.schoolManifest?.length) return course;
-  const key=schoolMatchKey(task.title), day=ymd(new Date(task.due_at));
+  const key=schoolMatchKey(task.title), due=Date.parse(task.due_at);
   const candidates=S.schoolManifest.filter(({details})=>Object.values(details.grades||{}).some(grade=>
-    grade.due&&schoolMatchKey(grade.title)===key&&ymd(new Date(grade.due))===day));
+    grade.due&&schoolMatchKey(grade.title)===key&&Math.abs(Date.parse(grade.due)-due)<=SCHOOL_SYNC_WINDOW));
   return candidates.length===1?candidates[0].details.code:course;
 }
 function schoolMappedGrades(tasks,details){
@@ -3058,6 +3415,7 @@ function schoolCourseResources(course,details){
     }).join(""):'<p class="empty">还没有导入课件。</p>'}</section>`};
 }
 
+const SCHOOL_SYNC_WINDOW=36*3600e3;
 const SCHOOL_FILTER={q:"",course:"",state:"all",sort:"soon",hideSubmitted:false};
 const SCHOOL_STATES=[["all","全部"],["open","没交"],["late","已过期"],["submitted","已交"]];
 const SCHOOL_FIELDS=["school_course","grade_category","grade_weight","score","score_max","submitted_at"];
@@ -3125,56 +3483,90 @@ const schoolLateLabel=(t,now)=>{
   const days=Math.floor((now-dueOrder(t))/864e5);
   return days>0?`已过期 ${days} 天`:"已过期";
 };
-function schoolEstimate(tasks,outline,forecast){
-  if(!outline.length) return {message:"缺少大纲"};
+function schoolWeights(tasks,outline){
   const categories=new Map(outline.map(row=>[schoolKey(row.category),{total:+row.weight,explicit:0,items:[]}]));
+  const weights=new Map();
   let total=outline.reduce((sum,row)=>sum+Number(row.weight),0);
-  let known=0, earned=0;
-  const count=(t,weight)=>{
-    if(t.score==null||t.score_max==null||t.score_max<=0) return;
-    known+=weight;
-    earned+=weight*(t.score/t.score_max);
-  };
   for(const t of tasks){
-    const category=t.grade_category&&categories.get(schoolKey(t.grade_category));
+    const own=categories.get(schoolKey(schoolItemTitle(t)));
+    const category=own||categories.get(schoolKey(t.grade_category||""));
     if(t.grade_weight!=null){
       const weight=Number(t.grade_weight);
+      weights.set(t.id,weight);
       if(category) category.explicit+=weight;
       else total+=weight;
-      count(t,weight);
     }else if(category) category.items.push(t);
   }
-  if(total>100+1e-8||[...categories.values()].some(c=>c.explicit>c.total+1e-8)){
-    return {message:"权重超出 100% 或类别占比"};
-  }
+  const invalid=total>100+1e-8||[...categories.values()].some(c=>c.explicit>c.total+1e-8);
   for(const {total,explicit,items} of categories.values()){
-    if(!items.length) continue;
+    if(!items.length||explicit>total+1e-8) continue;
     const weight=Math.max(0,total-explicit)/items.length;
-    for(const t of items) count(t,weight);
+    for(const t of items) weights.set(t.id,weight);
   }
-  return {message:known>0?schoolPercent(earned/known*100):"暂无已出分的加权作业",known,
-    final:earned+Math.max(0,100-known)*forecast/100,
-    unweighted:tasks.filter(t=>t.score!=null&&t.grade_weight==null&&
-      (!t.grade_category||!categories.has(schoolKey(t.grade_category)))).length};
+  return {weights,invalid};
+}
+function schoolScoreRatio(t){
+  return t.score!=null&&t.score_max>0?t.score/t.score_max:t.percent!=null?t.percent/100:null;
+}
+const schoolWeightLabel=weight=>weight==null?"占比未知":"占总评 "+schoolPercent(weight);
+function schoolEstimate(tasks,outline,forecast,{weights,invalid}=schoolWeights(tasks,outline)){
+  let known=0, earned=0, unweighted=0;
+  for(const t of tasks){
+    const weight=weights.get(t.id), score=schoolScoreRatio(t);
+    if(weight==null){if(schoolGraded(t)) unweighted++;continue;}
+    if(score==null) continue;
+    known+=weight;
+    earned+=weight*score;
+  }
+  const message=invalid?"权重超出 100% 或类别占比":!outline.length?"缺少大纲":
+    known>0?"估算成绩 "+schoolPercent(earned/known*100):"暂无已出分的加权作业";
+  return {message,known:invalid?null:known,earned,remaining:Math.max(0,100-known),
+    missing:tasks.length-weights.size,unweighted,
+    final:!outline.length||invalid?null:earned+Math.max(0,100-known)*forecast/100};
 }
 function schoolEstimateMarkup(estimate){
-  if(estimate.known==null) return `<span class="sub">${estimate.message}</span>`;
-  return `<span class="school-estimate"><strong>${estimate.known>0?"估算成绩 ":""}${estimate.message}</strong><span class="sub">已出分部分占总评的 ${schoolPercent(estimate.known)}${estimate.unweighted?` · ${estimate.unweighted} 份已出分作业缺少权重`:""}</span></span>`;
+  return `<span class="school-estimate"><strong>${estimate.message}</strong>
+    ${estimate.known==null?"":`<span class="sub">已出分部分占总评的 ${schoolPercent(estimate.known)} · 已拿到 ${schoolPercent(estimate.earned)} · 剩余可拿 ${schoolPercent(estimate.remaining)}${estimate.unweighted?` · ${estimate.unweighted} 份已出分作业缺少权重`:""}</span>`}
+    ${estimate.missing?`<span class="sub">${estimate.missing} 条缺少权重</span>`:""}</span>`;
 }
 const schoolForecastKey=course=>userKey("schoolForecast."+schoolKey(course));
 function schoolForecastValue(course){
   const value=load(schoolForecastKey(course),"80");
   return value!==""&&Number(value)>=0&&Number(value)<=100?Number(value):80;
 }
-function schoolRow(t,now){
+function schoolRow(t,now,weight){
   const late=schoolPast(t,now), submitted=!!t.submitted_at, title=schoolItemTitle(t), course=schoolDisplayCourse(t);
   return `<div class="school-row${late?" school-late":submitted?" school-submitted":""}" data-school-id="${esc(t.id)}">
     <label class="school-check"><input type="checkbox" data-school-submit="${esc(t.id)}" aria-label="已交 ${esc(title)}" ${submitted?"checked":""}></label>
     <div class="school-item"><strong class="school-title" title="${esc(title)}">${esc(title)}</strong>
       <span class="sub school-row-course">${areaDot(taskCategory(t))}${esc(schoolCourseLabel(course))}</span>
       <span class="sub school-due row-detail">${esc(submitted?"已交":late?schoolLateLabel(t,now):schoolDueLabel(t,now))}
-        ${schoolGraded(t)?" · "+esc(schoolGradeLabel(t)):submitted?" · 未出分":""}</span></div>
+         · ${schoolWeightLabel(weight)} · ${esc(schoolGradeLabel(t))}
+        ${weight!=null&&schoolScoreRatio(t)!=null?" → 实得 "+schoolPercent(weight*schoolScoreRatio(t)):""}</span></div>
     <button class="iconbtn" data-act="school-edit" data-id="${esc(t.id)}" aria-label="编辑 ${esc(title)}">${uiIcon("save")} 编辑</button></div>`;
+}
+function denseSchoolTable(tasks,course,now,weights,sort){
+  const label=schoolCourseLabel(course);
+  const columns=["课程","作业","类别","占总评","截止","状态","分数","得分比例","实得"];
+  const sortDirection=sort==="weight-desc"?"descending":sort==="weight-asc"?"ascending":null;
+  return `<div class="dense-only dense-school"><div class="dense-table-frame">
+    <table class="dense-table" aria-label="${esc(label)} 作业表格">
+    <thead><tr>${columns.map(title=>title==="占总评"?
+      `<th scope="col"${sortDirection?` aria-sort="${sortDirection}"`:""}><button type="button" data-act="school-weight-sort">占总评${sortDirection==="descending"?" ↓":sortDirection==="ascending"?" ↑":""}</button></th>`:
+      `<th scope="col">${title}</th>`).join("")}</tr></thead>
+    <tbody>${tasks.map(t=>{
+      const title=schoolItemTitle(t), late=schoolPast(t,now), submitted=!!t.submitted_at;
+      const score=t.score==null?"—":t.score_max>0?`${t.score} / ${t.score_max}`:String(t.score);
+      const ratio=schoolScoreRatio(t), weight=weights.get(t.id);
+      const cell=value=>`<td><span title="${esc(value)}">${esc(value)}</span></td>`;
+      return `<tr data-dense-assignment="${esc(t.id)}">
+        ${cell(label)}<td class="dense-title"><button type="button" data-act="school-edit" data-id="${esc(t.id)}" title="${esc(title)}"><span>${esc(title)}</span></button></td>
+        ${cell(t.grade_category||"—")}${cell(weight==null?"占比未知":schoolPercent(weight))}
+        ${cell(t.due_at?denseDueInput(t).replace("T"," "):"—")}
+        <td><span class="${late?"item-late":submitted?"item-done":""}">${late?"已过期":submitted?"已交":"未交"}</span></td>
+        ${cell(score)}${cell(ratio==null?"—":schoolPercent(ratio*100))}${cell(weight==null||ratio==null?"—":schoolPercent(weight*ratio))}
+      </tr>`;
+    }).join("")}</tbody></table></div></div>`;
 }
 function schoolView(resultsOnly=false){
   const tasks=schoolTasks(), f=schoolFilter(), now=Date.now(), groups=new Map();
@@ -3193,12 +3585,22 @@ function schoolView(resultsOnly=false){
     const {course}=group, outline=schoolOutline(course), forecast=schoolForecastValue(course);
     const detail=schoolManifest(course), label=schoolCourseLabel(course), {matches,unmatched}=schoolMappedGrades(group.tasks,detail);
     const merged=group.tasks.map(task=>schoolTaskWithGrade(task,matches.get(task.id)));
-    const estimate=S.outlineError?{message:"大纲暂未读到"}:schoolEstimate(merged,outline,forecast);
+    const supplemental=unmatched.map((row,index)=>({...row,id:"manifest:"+index}));
+    const allGrades=[...merged,...supplemental];
+    const calculation=schoolWeights(allGrades,outline), {weights}=calculation;
+    const estimate=schoolEstimate(allGrades,outline,forecast,calculation);
+    if(S.outlineError) estimate.message="大纲暂未读到";
     const visible=merged.filter(t=>
       (!f.hideSubmitted||!t.submitted_at)&&
       (f.state==="all"||(f.state==="late"?schoolPast(t,now):f.state==="submitted"?!!t.submitted_at:!t.submitted_at))&&
       matchesSearch([t.title,label,t.grade_category||""].join(" "),f.q))
       .sort((a,b)=>{
+        if(f.sort==="weight-desc"||f.sort==="weight-asc"){
+          const aw=weights.get(a.id), bw=weights.get(b.id);
+          if(aw==null&&bw!=null) return 1;
+          if(bw==null&&aw!=null) return -1;
+          if(aw!==bw) return f.sort==="weight-desc"?bw-aw:aw-bw;
+        }
         const left=dueOrder(a), right=dueOrder(b);
         if(left===right) return a.title.localeCompare(b.title,"zh-CN",{numeric:true});
         if(!Number.isFinite(left)) return 1;
@@ -3220,12 +3622,17 @@ function schoolView(resultsOnly=false){
           <span class="sub">最新公告 · ${esc(resources.latest?.title||"还没有公告")}</span>
           <span class="sub">下个截止 · ${next?esc(schoolItemTitle(next)+" · "+schoolDueLabel(next,now)):"暂无"}</span>`:
           `<span class="sub">已交 ${group.tasks.filter(t=>t.submitted_at).length} / ${group.tasks.length}</span>`}
-        ${detail?.percent!=null?`<strong>目前成绩 ${schoolPercent(detail.percent)}</strong>`:schoolEstimateMarkup(estimate)}</span></summary>
+        ${detail?.percent!=null?`<strong>目前成绩 ${schoolPercent(detail.percent)}</strong>`:""}${schoolEstimateMarkup(estimate)}</span></summary>
         <div class="school-course-tools">${actionButton("school-outline","课程大纲",course)}
-        ${estimate.known==null?"":`<label class="school-forecast sub">剩余拿到 <input class="f" type="number" min="0" max="100" step="any" inputmode="decimal" data-school-forecast="${esc(course)}" value="${esc(load(schoolForecastKey(course),"80"))}">%，最终 <strong data-school-final>${schoolPercent(estimate.final)}</strong></label>`}</div>
-        ${(coursesMode?merged:visible).map(t=>schoolRow(t,now)).join("")||'<p class="empty">这门课还没有作业。</p>'}
+        ${estimate.final==null?"":`<label class="school-forecast sub">剩余拿到 <input class="f" type="number" min="0" max="100" step="any" inputmode="decimal" data-school-forecast="${esc(course)}" value="${esc(load(schoolForecastKey(course),"80"))}">%，最终 <strong data-school-final>${schoolPercent(estimate.final)}</strong></label>`}</div>
+        ${coursesMode||!visible.length||!desktopMedia?.matches?
+          (coursesMode?merged:visible).map(t=>schoolRow(t,now,weights.get(t.id))).join("")||'<p class="empty">这门课还没有作业。</p>':
+          `<div class="split-only">${visible.map(t=>schoolRow(t,now,weights.get(t.id))).join("")}</div>${denseSchoolTable(visible,course,now,weights,f.sort)}`}
         ${coursesMode&&unmatched.length?`<section class="stack school-resources"><h3>其他成绩项</h3>
-          ${unmatched.map(t=>`<p class="sub">${esc(t.title)} · ${esc(t.submitted===true?"已交 · ":t.submitted===false?"未交 · ":"")}${esc(schoolGradeLabel(t))}</p>`).join("")}</section>`:""}
+          ${supplemental.map(t=>{
+            const weight=weights.get(t.id), ratio=schoolScoreRatio(t);
+            return `<p class="sub">${esc(t.title)} · ${schoolWeightLabel(weight)} · ${esc(schoolGradeLabel(t))}${weight!=null&&ratio!=null?" → 实得 "+schoolPercent(weight*ratio):""}</p>`;
+          }).join("")}</section>`:""}
         ${resources?.markup||""}
       </details></section>`];
   });
@@ -3246,8 +3653,8 @@ function schoolView(resultsOnly=false){
     <input class="f" id="schoolq" type="text" aria-label="${coursesMode?"搜索课程":"搜索作业"}" placeholder="${coursesMode?"搜索课程或老师":"搜索作业、课程或类别"}" value="${esc(query)}">
     ${!coursesMode?viewDetails("school-filters","筛选与排序",`<div class="grid2"><label><span class="fl">课程</span><select class="f" id="school-course-filter">
       ${selectOptions([["","全部课程"],...[...groups].map(([key,g])=>[key,schoolCourseLabel(g.course)])],selectedCourse)}</select></label>
-      <label><span class="fl">截止时间排序</span><select class="f" id="school-sort">
-      ${selectOptions([["soon","最早截止在前"],["late","最晚截止在前"]],f.sort)}</select></label></div>
+      <label><span class="fl">排序</span><select class="f" id="school-sort">
+      ${selectOptions([["soon","最早截止在前"],["late","最晚截止在前"],["weight-desc","占总评从高到低"],["weight-asc","占总评从低到高"]],f.sort)}</select></label></div>
     <div class="chips">${selectedButtons("school-filter",SCHOOL_STATES,f.state,"","提交状态")}
       <button class="chip" data-act="school-hide" aria-pressed="${f.hideSubmitted}">隐藏已交</button></div>`):""}
     <div id="school-results" class="${coursesMode?"school-card-grid":"stack"}">${results}</div>`;
@@ -3260,9 +3667,10 @@ function bindSchoolView(){
     group.ontoggle=()=>{if(group.isConnected) rememberSchoolGroup(group);};
   });
 }
+const schoolDayTasks=(day,filter)=>schoolTasks().filter(t=>t.due_at&&ymd(new Date(t.due_at))===day&&
+  areaMatches(filter.area,t.area,t)&&(!filter.hideDone||!t.submitted_at)).sort((a,b)=>dueOrder(a)-dueOrder(b));
 function schoolCalendar(day,filter){
-  const now=Date.now(), tasks=schoolTasks().filter(t=>t.due_at&&ymd(new Date(t.due_at))===day&&
-    areaMatches(filter.area,t.area,t)&&(!filter.hideDone||!t.submitted_at)).sort((a,b)=>dueOrder(a)-dueOrder(b));
+  const now=Date.now(), tasks=schoolDayTasks(day,filter);
   if(!tasks.length) return "";
   return `<section class="school-calendar"><span class="label">作业截止 · ${tasks.length}</span>
     ${tasks.map(t=>calendarRow({id:t.id,title:schoolItemTitle(t),area:taskCategory(t),start:schoolDueLabel(t,now).slice(-5),
@@ -3445,7 +3853,7 @@ function schoolOutlineSheet(course){
   const baseline=schoolOutline(course);
   const draft=load(key,{baseline,rows:baseline.map(({category,weight})=>({category,weight})),paste:"",preview:null});
   const stale=!S.outlineError&&schoolOutlineChanges(course,draft.baseline,baseline,true).length>0;
-  openSheet(`<h2>课程大纲 · ${esc(course)}</h2>
+  openSheet(`<h2>课程大纲 · ${esc(schoolCourseLabel(course))}</h2>
     <form id="school-outline-form" class="stack">
       <div class="stack" id="school-outline-rows">
       ${draft.rows.map((row,i)=>`<div class="school-outline-row">
@@ -3509,7 +3917,8 @@ function schoolOutlineSheet(course){
 }
 
 const SCHOOL_DATE_ONLY=/^\d{4}-\d\d-\d\d$/;
-function schoolImportDate(value){
+const schoolZonedDue=value=>typeof value==="string"&&/T.*(?:Z|[+-]\d\d:\d\d)$/.test(value);
+function schoolImportDate(value,preserveZone=false){
   if(value==null) return null;
   if(typeof value==="string"&&SCHOOL_DATE_ONLY.test(value)) value+="T23:59";
   const match=typeof value==="string"&&/^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)(?::(\d\d)(?:\.\d{1,3})?)?(Z|[+-]\d\d:\d\d)?$/.exec(value);
@@ -3520,7 +3929,7 @@ function schoolImportDate(value){
   if(+y<1||!Number.isFinite(+calendar)||calendar.toISOString().slice(0,10)!==`${y}-${m}-${d}`||
     +h>23||+min>59||+sec>59||!Number.isFinite(+parsed)||
     (!zone&&(parsed.getHours()!==+h||parsed.getMinutes()!==+min))) throw new Error("截止时间无效或在夏令时跳过的时段。");
-  return parsed.toISOString();
+  return zone&&preserveZone?value:parsed.toISOString();
 }
 function schoolImportList(value,label){
   if(!Array.isArray(value)) throw new Error(label+"须为数组。");
@@ -3596,7 +4005,7 @@ function schoolImportPlan(source){
   let count=0;
   for(const entry of courses){
     schoolImportObject(entry,"课程");
-    const course=schoolCourseName(schoolName(entry.course,"课程")), courseKey=schoolKey(course);
+    const course=schoolCourseName(schoolName(entry.course,"课程")), courseKey=schoolManifestKey(course);
     if(courseKeys.has(courseKey)) throw new Error("JSON 包含重复课程 "+course+"。");
     courseKeys.add(courseKey);
     const outline=schoolOutline(course), merged=new Map(outline.map(row=>[schoolKey(row.category),{...row,weight:Number(row.weight)}]));
@@ -3611,20 +4020,28 @@ function schoolImportPlan(source){
     const outlineChanges=schoolOutlineChanges(course,outline,importedOutline);
     batch.outline.push(...outlineChanges);
     for(const row of outlineChanges) preview.push({course,title:row.category,kind:"outline",before:row.before,after:row.after});
-    const candidates=all.filter(t=>schoolKey(schoolCourse(t))===courseKey);
+    const candidates=all.filter(t=>schoolManifestKey(schoolCourse(t))===courseKey);
 
     for(const {input,title,duplicates} of schoolImportAssignments(entry.assignments)){
       count+=1+duplicates;
       if(count>1000) throw new Error("单次最多预览 1000 项，请分批导入。");
       try{
-        const due=schoolImportDate(input.due), dateOnly=SCHOOL_DATE_ONLY.test(input.due);
-        const match=schoolMatchAssignment(title,due,candidates,dateOnly);
+        const due=schoolImportDate(input.due,true), dateOnly=SCHOOL_DATE_ONLY.test(input.due);
+        const key=schoolMatchKey(title);
+        const legacy=due?all.filter(t=>t.source==="blackboard"&&schoolCourse(t)===UNCLASSIFIED_COURSE&&
+          t.due_at&&schoolMatchKey(t.title)===key&&Math.abs(Date.parse(t.due_at)-Date.parse(due))<=SCHOOL_SYNC_WINDOW&&
+          [UNCLASSIFIED_COURSE,courseKey].includes(schoolManifestKey(schoolDisplayCourse(t)))):[];
+        const match=schoolMatchAssignment(title,due,candidates,dateOnly)??schoolMatchAssignment(title,due,legacy,dateOnly);
         if(match&&taskIds.has(match.id)) throw new Error("多条导入记录匹配了同一份现有作业。");
         const id=match?.id||crypto.randomUUID();
         taskIds.add(id);
         const fields=schoolFieldValues(match);
         const after={...fields};
-        if(!match) after.school_course=course;
+        if(!match?.school_course||match.school_course===UNCLASSIFIED_COURSE) after.school_course=course;
+        if(match&&due&&(!match.due_at||schoolZonedDue(input.due)&&Date.parse(match.due_at)!==Date.parse(due))){
+          fields.due_at=match.due_at??null;
+          after.due_at=due;
+        }
         if(Object.hasOwn(input,"category")){
           const category=input.category===null?null:schoolName(input.category,"评分类别");
           after.grade_category=category?merged.get(schoolKey(category))?.category??category:null;
@@ -3638,14 +4055,14 @@ function schoolImportPlan(source){
         else if(Object.hasOwn(input,"score_max")) throw new Error("score_max 须与 score 一起提供。");
         const patch=match?schoolTaskPatch(id,fields,after):{id,before:fields,after};
         if(!match){
-          const identity=JSON.stringify([courseKey,schoolKey(title),due]);
+          const identity=JSON.stringify([courseKey,schoolKey(title),due?new Date(due).toISOString():null]);
           if(newKeys.has(identity)) throw new Error("JSON 包含重复作业。");
           newKeys.add(identity);
           patch.create={title,due_at:due,key:identity};
         }
         if(patch) batch.tasks.push(patch);
         preview.push({course,title,matched:match?.title,kind:match?patch?"update":"same":"create",
-          due:match?.due_at??(match?null:due),inputDue:due,dateOnly,duplicates,before:match?fields:null,after});
+          due:after.due_at??match?.due_at??(match?null:due),inputDue:due,dateOnly,duplicates,before:match?fields:null,after});
       }catch(error){throw new Error(course+" · "+title+" — "+error.message);}
     }
   }
@@ -3674,9 +4091,9 @@ function schoolImportPreview(row){
   detail("grade_category","类别 ",categoryLabel);
   detail("grade_weight","单独占比 ",weightLabel);
   if(row.duplicates) details.push("合并 "+(row.duplicates+1)+" 条同名记录");
-  if(row.due) details.push("截止 "+schoolDueLabel({due_at:row.due},Date.now()));
-  if(row.dateOnly&&!row.matched) details.push("原数据仅有日期，按当天 23:59");
-  if(row.matched&&row.inputDue&&Date.parse(row.inputDue)!==Date.parse(row.due)) details.push("保留现有截止时间");
+  if(row.due) details.push((previous&&Object.hasOwn(next,"due_at")?"更新截止 ":"截止 ")+schoolDueLabel({due_at:row.due},Date.now()));
+  if(row.dateOnly&&(!row.matched||!row.before?.due_at&&Object.hasOwn(row.after,"due_at"))) details.push("原数据仅有日期，按当天 23:59");
+  if(row.matched&&row.inputDue&&(!row.due||Date.parse(row.inputDue)!==Date.parse(row.due))) details.push("保留现有截止时间");
   return `<li><strong>${esc(row.course)} · ${esc(row.title)}</strong><div class="sub">
     ${row.kind==="create"?"新建":row.kind==="same"?"无需更新":"更新"}${row.matched?" · 匹配 "+esc(row.matched):""}${details.length?" · "+esc(details.join(" · ")):""}</div></li>`;
 }
@@ -3991,6 +4408,8 @@ function schoolAction(action,el){
   if(action==="school-hide"){
     filter.hideSubmitted=!filter.hideSubmitted;
     if(filter.hideSubmitted&&filter.state==="submitted") filter.state="all";
+  }else if(action==="school-weight-sort"){
+    filter.sort=filter.sort==="weight-desc"?"weight-asc":"weight-desc";
   }else if(action==="school-filter"){
     filter.state=value;
     if(value==="submitted") filter.hideSubmitted=false;
@@ -4016,8 +4435,10 @@ function updateSchoolForecast(field){
   const markup=field.closest("label").querySelector("[data-school-final]");
   if(field.value===""||Number(field.value)<0||Number(field.value)>100){markup.textContent="输入 0–100";return;}
   const tasks=schoolTasks().filter(t=>schoolManifestKey(schoolDisplayCourse(t))===schoolManifestKey(course));
-  const {matches}=schoolMappedGrades(tasks,schoolManifest(course));
-  const estimate=schoolEstimate(tasks.map(task=>schoolTaskWithGrade(task,matches.get(task.id))),schoolOutline(course),Number(field.value));
+  const {matches,unmatched}=schoolMappedGrades(tasks,schoolManifest(course));
+  const graded=[...tasks.map(task=>schoolTaskWithGrade(task,matches.get(task.id))),
+    ...unmatched.map((row,index)=>({...row,id:"manifest:"+index}))];
+  const estimate=schoolEstimate(graded,schoolOutline(course),Number(field.value));
   markup.textContent=schoolPercent(estimate.final);
 }
 
@@ -5545,6 +5966,8 @@ function settingsSheet(){
     <section class="focus settings-section" aria-labelledby="day-settings-title"><h3 class="section-heading" id="day-settings-title">显示与作息</h3>
     <label class="setting-switch"><input id="st-opening" type="checkbox" ${load(openingKey,true)?"checked":""}>打开时显示一句话</label>
     ${fullscreenMedia?.matches?`<label class="setting-switch"><input id="st-plan-fullscreen" type="checkbox" ${planFullscreen()?"checked":""}>大屏任务、日历和作业全屏</label>`:""}
+    <label class="fl" for="st-density">全屏信息密度</label><select class="f" id="st-density">
+      ${selectOptions([["compact","紧凑"],["comfortable","舒适"]],planningDensity())}</select>
     <div class="grid2"><div><label class="fl" for="st-start">一天从几点开始</label><input class="f" type="time" id="st-start" value="${esc(draft.start??(st.day_start||"08:00").slice(0,5))}"></div>
     <div><label class="fl" for="st-sleep">几点睡觉</label><input class="f" type="time" id="st-sleep" value="${esc(draft.sleep??(st.sleep_time||"23:30").slice(0,5))}"></div></div>
     <button class="btn primary" id="st-save">${uiIcon("save")}保存作息</button></section>
@@ -5574,6 +5997,7 @@ function settingsSheet(){
     ${S.user.email?`<p class="sub">已登录 ${esc(S.user.email)}</p>`:""}
     <button class="btn" id="st-out">退出登录</button>`,{type:"settings"});
   $("#st-opening").onchange=ev=>save(openingKey,ev.target.checked);
+  $("#st-density").onchange=ev=>{save(planningDensityKey(),ev.target.value);paintPlanFullscreen();};
   const fullscreen=$("#st-plan-fullscreen");
   if(fullscreen) fullscreen.onchange=ev=>{
     save(planFullscreenKey(),ev.target.checked);
@@ -6162,7 +6586,7 @@ function learningTrack(t,data,state){
   const school=t.route_type==="school";
   return `<section class="focus learn-track">
     ${learnBtn("route",state.parallelArea?"‹ 返回学习界面":"‹ 所有路线")}
-    <h2>${esc(t.title)}</h2><p class="sub">${learnSchoolCourseLabel(t)}${school?" · "+esc(t.school_course):""}</p>
+    <h2>${esc(t.title)}</h2><p class="sub">${learnSchoolCourseLabel(t)}${school?" · "+esc(schoolCourseLabel(t.school_course)):""}</p>
     <p class="sub">${all.filter(c=>c.completed_at).length} / ${all.length} 章完成 · 当前显示 ${list.length} 章</p>
     <div class="chips">${learnBtn("edit","编辑路线","track",t.id)}${learnBtn("request","定计划",t.id,"plan")}
     ${learnBtn("edit","新增章节","chapter",t.id)}</div>
@@ -6528,7 +6952,7 @@ function learnEditor(kind,id,mode=""){
     ${config.fields.filter(([name])=>name!=="school_course").map(field=>learnField(field,draft[field[0]])).join("")}
     ${kind==="track"?learnLabel("关联学校页课程",`<select class="f" name="school_course" id="learn-field-school_course">
       ${learnOptions([["","选择一门课程"],...[...new Set([...schoolTasks().map(schoolCourse),...S.outlines.map(o=>o.course),row?.school_course]
-        .filter(c=>c&&c!==UNCLASSIFIED_COURSE))].sort().map(c=>[c,c])],draft.school_course||"")}</select>`):""}
+        .filter(c=>c&&c!==UNCLASSIFIED_COURSE))].sort().map(c=>[c,schoolCourseLabel(c)])],draft.school_course||"")}</select>`):""}
     ${kind==="chapter"?`<div class="learn-track"><h3>章节材料</h3>
       ${materials.map((m,i)=>`<fieldset class="learn-resource">
         <legend>材料 ${i+1}</legend>
@@ -7312,6 +7736,20 @@ document.addEventListener("click",async ev=>{
   const el=ev.target.closest("[data-act]"); if(!el) return; const a=el.dataset.act, id=el.dataset.id;
   if(S.busy||!$("#interlude").hidden) return;
   if(a==="plan-fullscreen") return togglePlanFullscreen();
+  if(a==="dense-edit") return denseTaskEdit(id,el.dataset.v);
+  if(a==="dense-title"){
+    if(ev.detail===0||ev.pointerType==="touch"||window.matchMedia("(pointer: coarse)").matches) denseTaskEdit(id,"title");
+    return;
+  }
+  if(a==="dense-cancel") return denseTaskCancel(load(denseTaskDraftKey(),null));
+  if(a==="dense-sort"||a==="dense-fold"){
+    const f=denseTaskState(), key=el.dataset.v;
+    if(a==="dense-sort"){f.desc=f.sort===key&&!f.desc;f.sort=key;}
+    else f.folded={...f.folded,[key]:!f.folded?.[key]};
+    save(denseTaskKey(),f);paintDenseTasks();
+    [...document.querySelectorAll(`[data-act="${a}"]`)].find(button=>button.dataset.v===key)?.focus({preventScroll:true});
+    return;
+  }
   if(a==="close-sheet") return closeSheet();
   if(a==="retry") return boot();
   if(a==="logout") return logout();
@@ -7469,6 +7907,7 @@ document.addEventListener("change",ev=>{
   if(ev.target.id==="archive-file") void chooseArchive(ev.target.files?.[0]);
 });
 document.addEventListener("submit",async ev=>{
+  if(ev.target.dataset.denseEdit){ev.preventDefault();return denseSaveTask(ev.target);}
   if(ev.target.dataset.exForm){ev.preventDefault();return exSubmit(ev.target);}
   if(ev.target.dataset.deepForm){ev.preventDefault();return deepSubmit(ev.target);}
   if(ev.target.dataset.learnForm){ev.preventDefault();return learnSubmit(ev.target);}
@@ -7503,6 +7942,15 @@ document.addEventListener("submit",ev=>{
 });
 document.addEventListener("input",ev=>{
   const field=ev.target;
+  const denseForm=field.closest?.("form[data-dense-edit]");
+  if(denseForm){
+    const draft=load(denseTaskDraftKey(),null);
+    const name=field.getAttribute("name");
+    if(draft?.id===denseForm.dataset.denseEdit&&["day","value"].includes(name)){
+      save(denseTaskDraftKey(),{...draft,[name]:field.value});
+    }
+    return;
+  }
   if(field.id==="em"){save("loginEmail",field.value);return;}
   if(field.id==="plan-input-mode"){save(userKey("planInputMode"),field.value);return;}
   if(field.dataset.planFilter) return updatePlanFilter(field);
@@ -7540,10 +7988,23 @@ document.addEventListener("input",ev=>{
     S.all.q=field.value;
     save(allFilterKey(),S.all);
     $("#all-results").innerHTML=allResults(allTasks());
+    paintDenseTasks();
   }
 });
 document.addEventListener("change",async ev=>{
   const field=ev.target;
+  if(field.dataset.denseFilter){
+    const key=field.dataset.denseFilter;
+    save(denseTaskKey(),{...denseTaskState(),[key]:field.getAttribute("type")==="checkbox"?field.checked:field.value});
+    return paintDenseTasks();
+  }
+  if(field.dataset.denseDone){
+    const task=S.tasks.find(t=>t.id===field.dataset.denseDone), done=field.checked;
+    field.checked=task?.status==="done";
+    if(!task||done===field.checked||S.busy) return;
+    return changeTask(task.id,{status:done?"done":"todo",done_at:done?new Date().toISOString():null},
+      done?"已完成":"已恢复待办",{status:task.status,done_at:task.done_at??null});
+  }
   if(exInputChange(field,true)) return;
   if(deepInput(field)) return;
   if(field.id==="learn-course-file"){
@@ -7575,7 +8036,18 @@ document.addEventListener("change",async ev=>{
   }
   if(ev.target.id==="recommendation-place"){save(userKey("recommendationPlace"),ev.target.value);setPick(0);render();}
 });
+document.addEventListener("dblclick",e=>{
+  const title=e.target.closest("[data-dense-title]");
+  if(title) denseTaskEdit(title.dataset.id,"title");
+});
 document.addEventListener("keydown",e=>{
+  const title=e.target?.closest?.("[data-dense-title]");
+  if(title&&!e.isComposing&&["Enter"," "].includes(e.key)){
+    e.preventDefault();return denseTaskEdit(title.dataset.id,"title");
+  }
+  if(e.key==="Escape"&&e.target?.closest?.(".dense-edit")&&!S.busy){
+    denseTaskCancel(load(denseTaskDraftKey(),null));return;
+  }
   if(!$("#interlude").hidden){
     if(e.key==="Tab") e.preventDefault();
     if(e.key==="Escape"&&$("#interlude").dataset.mode!=="countdown") closeInterlude();
