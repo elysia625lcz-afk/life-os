@@ -641,6 +641,27 @@ button.btn,input.f,textarea.f,select.f{border-radius:8px}
   .row .faint{max-width:12ch}
   .week-date .ui-icon{margin-inline-end:2px}
 }
+
+.brief-slot{min-width:0;scroll-margin-top:16px;padding:8px 0;overflow-wrap:anywhere}
+.brief-slot:has(.brief-preview),.brief-slot:has(.brief-markdown),.brief-slot:has([data-act="brief-seen"]){border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.brief-bar{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.brief-bar>:is(h2,p):first-child{flex:1 1 180px;margin:0}
+.brief-slot .btn,#brief-push-form .btn{min-height:44px;width:auto}
+.brief-slot .section-heading{margin:0}
+.brief-seen-bar{gap:6px}
+.brief-seen-bar>h2:first-child{flex-basis:96px}
+.brief-seen-bar .btn{padding-inline:9px}
+.brief-preview{margin:6px 0 10px;padding-left:1.35em}
+.brief-history{list-style:none;margin:6px 0;padding:0}
+.brief-history li+li{margin-top:4px}
+.brief-history .row{justify-content:space-between;gap:8px;min-height:44px}
+.brief-markdown{line-height:1.55}
+.brief-markdown :is(pre,code){white-space:pre-wrap}
+.brief-markdown blockquote{margin:0;padding-left:12px;border-left:2px solid currentColor}
+.brief-markdown a,.brief-preview a{text-decoration:underline}
+.brief-page{margin:0 auto;width:100%;max-width:75ch;padding:0 4px}
+body.phone-embedded:has(.brief-page) .wrap{padding:0 8px;min-height:0;height:auto}
+#brief-push-result{min-height:1.5em}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -1131,6 +1152,10 @@ async function readAll(){
   finally{ if(S.loading===user) S.loading=null; }
 }
 async function refresh(){
+  if(phoneRoot==="brief"&&S.loaded){
+    if(!offlineNow()){leaveOffline(); await readBrief(true);}
+    return;
+  }
   if(!S.loaded||S.busy||S.loading||S.restoring||offlineNow()) return;
   const user=S.user;
   try{
@@ -1373,6 +1398,12 @@ function render(swapped=false){
   if(!S.user){ stopTick(); app.innerHTML=loginView(); return; }
   if(S.accountSetup){ app.innerHTML=accountSetupView(); return; }
   if(!S.loaded){ app.innerHTML=S.loadError?`<div style="margin:auto 0;display:flex;flex-direction:column;gap:12px"><p class="note">没读到你的数据，可能是网络不稳。</p><button class="btn primary" data-act="retry">重试</button><button class="btn" data-act="logout">退出登录</button></div>`:`<p class="empty">正在读取…</p>`; return; }
+  if(phoneRoot==="brief"){
+    stopTick();
+    app.innerHTML='<main class="brief-page">'+briefSlot()+'</main>';
+    paintBrief();void readBrief();
+    return;
+  }
   if(S.session&&(!phone||S.phoneTimer)&&!(S.planDuringTimer&&S.view==="cal")){
     app.innerHTML=timerView(); startTick(); return;
   }
@@ -1390,6 +1421,7 @@ function render(swapped=false){
       <div class="stack desktop-right" data-view="${page}">${current()}${pageEdge(page)}</div></div>`;
   }else app.innerHTML=(view?view():homeView(swapped))+pageEdge(view?S.view:"home");
   paintPlanFullscreen();
+  paintBrief();void readBrief();
   if(phone?.page==="chat"&&S.view==="cal"){
     void planHistory();
     paintPlanResults();
@@ -1431,7 +1463,7 @@ function render(swapped=false){
 function authRedirect(){
   const values=new URLSearchParams(location.search);
   const route=new URLSearchParams();
-  for(const key of ["timeline","card","completion"]) if(values.has(key)) route.set(key,values.get(key));
+  for(const key of ["timeline","card","completion","brief"]) if(values.has(key)) route.set(key,values.get(key));
   return location.origin+location.pathname+(route.size?"?"+route:"");
 }
 let loginBusy=false, loginNotice="";
@@ -1795,6 +1827,7 @@ function homeView(swapped,desktop=false){
   ${desktop||phone?"":homeNavigation()}
   <header class="top home-date"><h1 class="view-heading">今天</h1><p class="sub"><time datetime="${today()}">周${WD[d.getDay()]} ${d.getMonth()+1}月${d.getDate()}日</time>
     · ${left>0?"睡前还有 "+fmtMin(left):"已经过了睡觉时间"}</p></header>
+  ${briefSlot()}
   ${pageNote("home")}
   ${pick?focusCard(pick,ranked.length,swapped):`<section class="focus focus-hero hero-empty">
     ${mark(2,"paper-mark")}<span class="hero-label">现在做</span><h2 class="section-heading hero-title">${S.choose?.in_event?"正在进行固定日程":"现在没有推荐"}</h2>
@@ -5977,6 +6010,7 @@ function settingsSheet(){
     <nav class="focus list settings-section" aria-labelledby="module-settings-title"><h3 class="section-heading" id="module-settings-title">功能设置</h3><button class="row" data-act="about-me">${uiIcon("person")}关于我</button>
     <button class="row" data-act="completion-review">${uiIcon("done")}完成反馈与周复盘</button>
     ${window.lifeOSNativeWebView?"":`<button class="row" data-act="reminder-settings">${uiIcon("bell")}提醒</button>`}
+    <button class="row" data-act="brief-push">${uiIcon("bell")}早报通知</button>
     <button class="row" data-act="choose-settings">${uiIcon("home")}系统替我选</button>
     <button class="row" data-act="weekly-settings">${uiIcon("cal")}每周固定时段</button>
     <button class="row" data-act="category-settings">${uiIcon("list")}类别分组</button>
@@ -6446,6 +6480,7 @@ async function readLearning(force=false){
       requestAnimationFrame(()=>{S.restoring=false;});
     }else render();
   }
+  void readBrief();
   if(S.panel?.type==="learning-result"&&learnFind("requests",S.panel.id)&&
     $("#sheet").querySelector('[data-act="learn-reload-result"]')&&learnFind("requests",S.panel.id).state!=="queued"){
     learnResult(S.panel.id);
@@ -7726,6 +7761,7 @@ async function logout(){
   purgeOfflineSnapshot(S.loginId);
   try{
     await archiveDraftStorage(S.loginId,"delete").catch(()=>{});
+    await briefSignOut().catch(()=>{});
     if(phone) await phoneRequest("signOut");
     else{
       const {error}=await sb.auth.signOut({scope:"local"});
@@ -7738,6 +7774,8 @@ document.addEventListener("click",async ev=>{
   if(ev.target.closest("#login-google")) return login("google");
   const el=ev.target.closest("[data-act]"); if(!el) return; const a=el.dataset.act, id=el.dataset.id;
   if(S.busy||!$("#interlude").hidden) return;
+  if(a==="brief-push") return briefPushSheet();
+  if(a.startsWith("brief-")) return briefAction(a,id);
   if(a==="plan-fullscreen") return togglePlanFullscreen();
   if(a==="dense-edit") return denseTaskEdit(id,el.dataset.v);
   if(a==="dense-title"){
@@ -8088,6 +8126,7 @@ document.addEventListener("visibilitychange",()=>{
     return;
   }
   if(S.loaded&&!S.busy&&$("#interlude").hidden) maybeOpening();
+  void readBrief(true);
   refresh();
 });
 setInterval(()=>{
@@ -9304,6 +9343,339 @@ function installOffline(){
   if(phone?.legacy) void refreshLegacy();
 }
 
+/* ---------- 今日早报 ---------- */
+const briefSlot=()=>'<section id="daily-brief" class="brief-slot" aria-label="今日早报" tabindex="-1"><p class="sub">正在载入早报…</p></section>';
+const briefDate=value=>typeof value==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(value);
+const briefItem=/^ {0,3}(?:[-*+]|\d+[.)])\s+(.+)/;
+const briefHeading=/^ {0,3}(#{1,6})[ \t]+(.+?)\s*#*\s*$/;
+function briefUrgent(markdown){
+  const items=[];
+  let level=0;
+  for(const line of markdown.split(/\r?\n/).slice(1)){
+    const title=line.match(briefHeading);
+    if(title){
+      if(level&&title[1].length<=level) break;
+      if(["需要处理","需要处理的事项"].includes(title[2].trim())) level=title[1].length;
+    }else if(level){
+      const item=line.match(briefItem);
+      if(item) items.push(item[1]);
+    }
+  }
+  return items;
+}
+function briefInline(line){
+  const tokens=/\[([^\]\n]+)\]\((https?:\/\/[^\s<>()]+(?:\([^\s<>()]*\)[^\s<>()]*)*)\)|\x60([^\x60\n]+)\x60|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\n]+)\*|_([^_\n]+)_|(https?:\/\/[^\s<>"'\x60]+)/gi;
+  let html="", offset=0;
+  for(const match of line.matchAll(tokens)){
+    const [source,label,url,code,bold1,bold2,italic1,italic2,bare]=match;
+    html+=esc(line.slice(offset,match.index));
+    offset=match.index+source.length;
+    if(url||bare){
+      const address=url||bare.replace(/[.,;!?，。；！？]+$/,"");
+      try{
+        const parsed=new URL(address);
+        if(!["http:","https:"].includes(parsed.protocol)) throw new Error();
+        html+=`<a href="${esc(parsed.href)}" target="_blank" rel="noopener noreferrer">${esc(label??address)}</a>${bare?esc(bare.slice(address.length)):""}`;
+      }catch{html+=esc(source);}
+    }else if(code) html+=`<code>${esc(code)}</code>`;
+    else if(bold1||bold2) html+=`<strong>${esc(bold1||bold2)}</strong>`;
+    else html+=`<em>${esc(italic1||italic2)}</em>`;
+  }
+  return html+esc(line.slice(offset));
+}
+function briefMarkdown(markdown){
+  let html="", list="", fence=false;
+  const endList=()=>{if(list){html+="</"+list+">";list="";}};
+  for(const line of markdown.split(/\r?\n/)){
+    if(/^\s*\x60{3}/.test(line)){
+      endList(); html+=fence?"</code></pre>":"<pre><code>";fence=!fence;continue;
+    }
+    if(fence){html+=esc(line)+"\n";continue;}
+    const title=line.match(briefHeading), item=line.match(briefItem);
+    if(item){
+      const type=/^ {0,3}\d/.test(line)?"ol":"ul";
+      if(list!==type){endList();list=type;html+="<"+list+">";}
+      html+=`<li>${briefInline(item[1])}</li>`;
+      continue;
+    }
+    endList();
+    if(title){
+      const level=Math.min(6,title[1].length+2);
+      html+=`<h${level}>${briefInline(title[2])}</h${level}>`;
+    }else if(/^ {0,3}>/.test(line)) html+=`<blockquote>${briefInline(line.replace(/^ {0,3}> ?/,""))}</blockquote>`;
+    else if(/^ {0,3}(?:-{3,}|\*{3,}|_{3,})\s*$/.test(line)) html+="<hr>";
+    else if(line.trim()) html+=`<p>${briefInline(line)}</p>`;
+  }
+  endList();
+  return html+(fence?"</code></pre>":"");
+}
+let briefRead=null, briefChanged=0, briefSaving=false, pendingBriefRoute=null;
+const briefKey=(part,day="")=>userKey("brief."+part+(day?"."+day:""));
+function currentBriefFeed(){
+  return briefRead?.user===S.user?briefRead.feed:null;
+}
+function paintBrief(){
+  const slot=$("#daily-brief");
+  if(!slot) return;
+  const feed=currentBriefFeed();
+  if(!feed){
+    slot.innerHTML=briefRead?.user===S.user&&briefRead?.failed?
+      '<div class="brief-bar"><p class="sub">暂时读不到早报。</p><button class="btn" data-act="brief-retry">重试</button></div>':
+      '<p class="sub">正在载入早报…</p>';
+    return;
+  }
+  const current=feed.briefs.find(row=>row.brief_date===feed.day);
+  const past=feed.briefs.filter(row=>row.brief_date!==feed.day);
+  const glance=current?briefUrgent(current.markdown).slice(0,3):[];
+  const showFull=current&&!current.seen_at&&load(briefKey("full",feed.day),false);
+  const feedbackButton=day=>load(briefKey("sent",day),false)?
+    '<span class="sub">反馈已记录</span>':
+    `<button class="btn" data-act="brief-feedback" data-id="${day}">这条不对</button>`;
+  const archiveDay=load(briefKey("archiveDay"),null);
+  const archiveRow=past.find(row=>row.brief_date===archiveDay);
+  const archiveOpen=load(briefKey("archive"),false);
+  slot.innerHTML=`<div class="brief-bar${current?.seen_at?" brief-seen-bar":""}">
+    ${current?`<h2 class="section-heading">今日早报 ${current.seen_at?'<span class="sub">· 已看过</span>':""}</h2>`:
+    '<p class="sub">今天的早报还没生成（通常 8 点后）</p>'}
+    ${current?.seen_at?feedbackButton(feed.day):""}
+    <button class="btn" data-act="brief-archive" aria-expanded="${archiveOpen}" aria-controls="brief-history">往期</button>
+  </div>
+  ${current&&!current.seen_at?`<p class="sub">需要处理 ${current.urgent_count} 条</p>
+    ${!showFull&&glance.length?`<ul class="brief-preview">${glance.map(item=>`<li>${briefInline(item)}</li>`).join("")}</ul>`:""}
+    ${showFull?`<article class="brief-markdown">${briefMarkdown(current.markdown)}</article>`:""}
+    <div class="brief-bar"><button class="btn" data-act="brief-full" aria-expanded="${!!showFull}">${showFull?"收起全文":"查看全文"}</button>
+    <button class="btn" data-act="brief-seen" data-id="${feed.day}">看过了</button>${feedbackButton(feed.day)}</div>`:""}
+  <div id="brief-history" ${archiveOpen?"":"hidden"}>
+    <h3 class="section-heading">最近 14 天 · ${past.length} 份往期早报</h3>
+    ${past.length?`<ul class="brief-history">${past.map(row=>`<li><button class="row" data-act="brief-day" data-id="${row.brief_date}" aria-expanded="${row===archiveRow}"><time>${row.brief_date}</time><span class="sub">需要处理 ${row.urgent_count} 条</span></button>
+      ${row===archiveRow?`<article class="brief-markdown">${briefMarkdown(row.markdown)}</article>${feedbackButton(row.brief_date)}`:""}</li>`).join("")}</ul>`:
+      '<p class="sub">最近 14 天没有往期早报。</p>'}
+  </div>`;
+}
+async function readBrief(force=false){
+  const user=S.user;
+  if(!user||!S.loaded||!sb||!$("#daily-brief")) return;
+  const before=briefRead?.user===user?briefRead:null;
+  if(before?.pending||(!force&&before&&Date.now()-before.at<45000)){
+    if(!before.pending) resolveBriefRoute();
+    return;
+  }
+  const reading={user,feed:before?.feed,pending:true,at:Date.now()};
+  briefRead=reading;
+  const version=briefChanged;
+  try{
+    const {data,error}=await sb.rpc("daily_brief_feed");
+    if(error||!briefDate(data?.day)||!Array.isArray(data?.briefs)) throw error||new Error();
+    if(S.user===user&&briefRead===reading&&briefChanged===version) reading.feed={...data,briefs:data.briefs.filter(row=>briefDate(row.brief_date)&&typeof row.markdown==="string")};
+  }catch{
+    if(S.user===user&&briefRead===reading) reading.failed=true;
+  }finally{
+    reading.pending=false;
+    if(S.user===user&&briefRead===reading&&!resolveBriefRoute()) paintBrief();
+  }
+}
+function resolveBriefRoute(){
+  const feed=currentBriefFeed();
+  if(!pendingBriefRoute||!feed||!$("#daily-brief")) return false;
+  const day=pendingBriefRoute;
+  pendingBriefRoute=null;
+  if(day!==feed.day&&feed.briefs.some(row=>row.brief_date===day)){
+    save(briefKey("archive"),true);
+    save(briefKey("archiveDay"),day);
+  }
+  paintBrief();
+  requestAnimationFrame(()=>{
+    const slot=$("#daily-brief");
+    slot?.scrollIntoView?.({block:"start"});
+    slot?.focus({preventScroll:true});
+  });
+  return true;
+}
+function openBriefRoute(day){
+  if(!briefDate(day)) return;
+  pendingBriefRoute=day;
+  if(!S.loaded) return;
+  if(!phone&&(S.session||(fullscreenMedia?.matches&&planFullscreen()))){
+    openSheet(briefSlot(),{type:"brief-route",day});
+    paintBrief(); void readBrief(true); resolveBriefRoute();
+  }else{
+    if(!$("#sheet").hidden) closeSheet();
+    S.view="home";
+    render();
+    void readBrief(true);
+  }
+}
+function briefFeedback(day){
+  const user=S.user,draft=briefKey("feedback",day);
+  const panel={type:"brief-feedback",day};
+  openSheet(`<h2>早报反馈</h2><form id="brief-feedback-form" class="stack"><label class="fl">哪里不对？（可留空）
+    <textarea class="f" maxlength="500" rows="3">${esc(load(draft,""))}</textarea></label>
+    <div class="brief-bar"><button class="btn primary" type="submit">提交反馈</button><button class="btn" type="button" data-act="close-sheet">取消</button></div>
+    <p class="sub" role="status"></p></form>`,panel);
+  const form=$("#brief-feedback-form"), field=form.querySelector("textarea");
+  field.oninput=()=>save(draft,field.value);
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if(briefSaving) return;
+    briefSaving=true;
+    const button=form.querySelector('[type="submit"]');
+    button.disabled=true;
+    try{
+      const {error}=await sb.rpc("daily_brief_feedback",{p_date:day,p_note:field.value});
+      if(error) throw error;
+      if(S.user!==user) return;
+      save(briefKey("sent",day),true); save(draft,null);
+      if(S.panel===panel) closeSheet();
+      paintBrief();
+      toast("反馈已记录");
+    }catch{form.querySelector("[role=status]").textContent="反馈没保存，请重试。";}
+    finally{briefSaving=false;button.disabled=false;}
+  };
+}
+async function briefAction(action,day){
+  const feed=currentBriefFeed();
+  if(action==="brief-retry"){await readBrief(true);return;}
+  if(!feed) return;
+  if(action==="brief-archive") save(briefKey("archive"),!load(briefKey("archive"),false));
+  if(action==="brief-day"&&briefDate(day)) save(briefKey("archiveDay"),load(briefKey("archiveDay"),null)===day?null:day);
+  if(action==="brief-full") save(briefKey("full",feed.day),!load(briefKey("full",feed.day),false));
+  if(action==="brief-feedback"&&briefDate(day)) return briefFeedback(day);
+  if(action==="brief-seen"&&day===feed.day){
+    if(briefSaving) return;
+    briefSaving=true;
+    const user=S.user, row=feed.briefs.find(item=>item.brief_date===day);
+    const button=$("#daily-brief [data-act=\"brief-seen\"]");
+    if(button) button.disabled=true;
+    try{
+      const stamp=new Date().toISOString();
+      const {error}=await sb.from("daily_briefs").update({seen_at:stamp}).eq("user_id",user.id).eq("brief_date",day);
+      if(error) throw error;
+      if(S.user===user){
+        briefChanged++;
+        const latest=currentBriefFeed()?.briefs.find(item=>item.brief_date===day)||row;
+        if(latest) latest.seen_at=stamp;
+        save(briefKey("full",day),false);
+      }
+    }catch{toast("没标记成功，请重试。");}
+    finally{briefSaving=false;if(button) button.disabled=false;}
+    if(S.user!==user) return;
+  }
+  paintBrief();
+  const refocus=[...($("#daily-brief")?.querySelectorAll("[data-act]")||[])]
+    .find(button=>button.dataset.act===action&&(day==null||button.dataset.id===day));
+  refocus?.focus({preventScroll:true});
+}
+const briefPushAvailable=()=>window.isSecureContext&&pwaAvailable&&
+  "PushManager" in window&&"Notification" in window;
+async function briefWorker(){
+  const registration=await navigator.serviceWorker.getRegistration(location.href);
+  if(!registration?.active) throw new Error("网页 App 还没准备好，请重新打开再试。");
+  return registration;
+}
+async function briefPushRPC(values={}){
+  const {data,error}=await sb.rpc("brief_push_settings",values);
+  if(error||typeof data?.enabled!=="boolean") throw new Error("暂时无法读写早报通知设置，请重试。");
+  return data;
+}
+const briefPushMessages={sent:"推送服务已接收",expired:"订阅过期，请重新开启",retry:"发送失败，系统会重试",failed:"发送失败"};
+let briefPushBusy=false;
+function briefPushSheet(){
+  const panel={type:"brief-push"};
+  const draftKey=briefKey("pushDraft");
+  openSheet('<h2>早报通知</h2><div id="brief-push-form"><p class="sub" role="status">正在读取设置…</p></div>',panel);
+  const host=$("#brief-push-form"), user=S.user;
+  const visible=()=>host.isConnected&&S.user===user&&S.panel===panel;
+  let pref, subscription;
+  async function read(){
+    try{subscription=briefPushAvailable()?await (await briefWorker()).pushManager.getSubscription():null;}
+    catch{subscription=null;}
+    pref=await briefPushRPC({p_endpoint:subscription?.endpoint??null});
+  }
+  function draw(message=""){
+    if(!visible()) return;
+    const draft=load(draftKey,{});
+    const permission=briefPushAvailable()?Notification.permission:null;
+    const availability=!pref.public_key?"推送服务还没配置。你仍可以在首页看早报。":
+      !briefPushAvailable()?"iPhone 请先用 Safari 把 Life OS 添加到主屏幕，再从图标打开。":
+      permission==="denied"?"系统已阻止这台设备的通知，可在系统通知设置中开启。":
+      pref.registered&&permission==="granted"?"这台设备已订阅。":"这台设备还没订阅。";
+    const last=pref.last_at?new Date(pref.last_at).toLocaleString("zh-CN"):"";
+    host.innerHTML=`<div class="stack"><label class="setting-switch"><input id="brief-push-enabled" type="checkbox" ${pref.enabled?"checked":""}>早报通知</label>
+      <p class="sub">此开关影响该账号的所有已订阅设备。通知可能在锁屏上显示早报摘要。</p>
+      <div class="grid2"><label class="fl">安静时段开始<input class="f" id="brief-push-start" type="time" value="${esc(draft.start??pref.quiet_start.slice(0,5))}"></label>
+      <label class="fl">安静时段结束<input class="f" id="brief-push-end" type="time" value="${esc(draft.end??pref.quiet_end.slice(0,5))}"></label></div>
+      <p class="sub">按账号时区计算。开始和结束相同表示全天允许通知。</p>
+      <div class="brief-bar"><button class="btn" id="brief-push-save">保存安静时段</button>
+      ${pref.enabled&&pref.public_key&&briefPushAvailable()&&permission!=="denied"&&(!pref.registered||permission!=="granted")?'<button class="btn primary" id="brief-push-device">在这台设备开启通知</button>':""}</div>
+      <p class="sub">${availability}</p>
+      <p class="sub">${last?`最近一次推送　${esc(last)} · ${briefPushMessages[pref.last_result]||"状态未知"}`:"还没有推送记录。"}</p>
+      <p class="sub" role="status" id="brief-push-result">${esc(message)}</p>
+      <button class="btn" data-act="settings">返回设置</button></div>`;
+    const toggle=$("#brief-push-enabled"), start=$("#brief-push-start"), end=$("#brief-push-end");
+    start.oninput=end.oninput=()=>save(draftKey,{start:start.value,end:end.value});
+    async function mutate(fn){
+      if(briefPushBusy||!visible()) return;
+      briefPushBusy=true;
+      const buttons=[...host.querySelectorAll('button, input[type="checkbox"]')].filter(button=>!button.dataset.act);
+      buttons.forEach(button=>button.disabled=true);
+      try{draw(await fn());}
+      catch(error){draw(error.message||"暂时无法设置通知。");}
+      finally{briefPushBusy=false;buttons.forEach(button=>button.disabled=false);}
+    }
+    async function subscribe(){
+      const permission=await Notification.requestPermission();
+      if(permission!=="granted") return "这台设备尚未允许通知。";
+      if(S.user!==user) return;
+      const manager=(await briefWorker()).pushManager;
+      const text=pref.public_key.replace(/-/g,"+").replace(/_/g,"/");
+      const bytes=Uint8Array.from(atob(text.padEnd(Math.ceil(text.length/4)*4,"=")),char=>char.charCodeAt(0));
+      let sub=await manager.getSubscription();
+      const subscribedKey=sub?.options?.applicationServerKey;
+      if(subscribedKey&&new Uint8Array(subscribedKey).some((byte,index)=>byte!==bytes[index])){
+        await briefPushRPC({p_action:"unsubscribe",p_endpoint:sub.endpoint});
+        await sub.unsubscribe();
+        sub=null;
+      }
+      if(!sub) sub=await manager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+      const {keys}=sub.toJSON();
+      if(S.user!==user){await sub.unsubscribe();return;}
+      pref=await briefPushRPC({p_action:"subscribe",p_endpoint:sub.endpoint,p_p256dh:keys.p256dh,p_auth:keys.auth});
+      subscription=sub;
+      return "这台设备已开启早报通知。";
+    }
+    toggle.onchange=()=>{
+      const enabled=toggle.checked;
+      void mutate(async()=>{
+        // iOS needs a direct gesture, before any Supabase or worker awaits.
+        const enroll=enabled&&pref.public_key&&briefPushAvailable()&&!pref.registered&&Notification.permission!=="denied";
+        const message=enroll?await subscribe():null;
+        if(S.user!==user) return;
+        pref=await briefPushRPC({p_action:"save",p_enabled:enabled,p_endpoint:subscription?.endpoint??null});
+        return message||(enabled?"早报通知已开启。":"早报通知已关闭。");
+      });
+    };
+    const device=$("#brief-push-device");
+    if(device) device.onclick=()=>void mutate(subscribe);
+    $("#brief-push-save").onclick=()=>void mutate(async()=>{
+      if(!start.value||!end.value) return "请填写安静时段的开始和结束时间。";
+      pref=await briefPushRPC({p_action:"save",p_start:start.value,p_end:end.value,p_endpoint:subscription?.endpoint??null});
+      if(S.user===user) save(draftKey,null);
+      return "安静时段已保存。";
+    });
+  }
+  void read().then(()=>draw()).catch(()=>{
+    if(!visible()) return;
+    host.innerHTML='<p class="sub">暂时读不到早报通知设置。</p><button class="btn" data-act="brief-push">重试</button><button class="btn" data-act="settings">返回设置</button>';
+  });
+}
+async function briefSignOut(){
+  if(!briefPushAvailable()) return;
+  const registration=await navigator.serviceWorker.getRegistration(location.href);
+  const sub=await registration?.pushManager.getSubscription();
+  if(!sub) return;
+  await Promise.allSettled([sub.unsubscribe(),briefPushRPC({p_action:"unsubscribe",p_endpoint:sub.endpoint})]);
+}
+
 /* ---------- boot ---------- */
 // Never await Supabase calls inside onAuthStateChange: supabase-js holds a lock there and the calls deadlock.
 let bootRequest=null;
@@ -9331,6 +9703,14 @@ async function bootAccount(user){
         leaveOffline();render();void loadArchiveDraft(user);return;
       }
     }
+    if(phoneRoot==="brief"){
+      S.loaded=true;
+      leaveOffline();
+      render();
+      const panel=load(userKey("panel"),null);
+      if(panel?.type==="brief-feedback"&&briefDate(panel.day)) briefFeedback(panel.day);
+      return;
+    }
     await readAll();
   }catch(e){ if(S.user===user){S.loadError=true;offlineReadError(e);} }
   if(S.user!==user) return;
@@ -9338,6 +9718,14 @@ async function bootAccount(user){
   render();
   if(!S.loaded||showingOffline) return;
   if(learnIsActive(S.session)) void readLearning().then(()=>{if(S.user===user&&learnIsActive(S.session)) render();});
+  const briefLink=new URLSearchParams(location.search).get("brief")||pendingBriefRoute;
+  if(briefDate(briefLink)){
+    const url=new URL(location.href);
+    url.searchParams.delete("brief");
+    history.replaceState(null,"",url);
+    openBriefRoute(briefLink);
+    return;
+  }
   const planLink=new URLSearchParams(location.search).get("timeline");
   if(planLink==="today"){
     history.replaceState(null,"",location.pathname);planOpen();
@@ -9407,6 +9795,9 @@ async function bootAccount(user){
     if(t||!panel.id) routineSheet(t);
   }
   if(panel?.type==="daily-plan-settings"&&!S.session) void planSettings();
+  if(panel?.type==="brief-route") openBriefRoute(panel.day);
+  if(panel?.type==="brief-feedback"&&briefDate(panel.day)) briefFeedback(panel.day);
+  if(panel?.type==="brief-push") briefPushSheet();
   if(panel?.type==="settings"&&(!S.session||phone)) settingsSheet();
   if(panel?.type==="data-portability"&&!S.session) void archiveSettings();
   if(panel?.type==="reminder-settings"&&!S.session) reminderSettingsSheet();
@@ -9440,6 +9831,9 @@ if(sb&&!phone) sb.auth.onAuthStateChange((_e,session)=>{
   if(u) setTimeout(boot,0); else render();
 });
 installOffline();
+if(pwaAvailable) navigator.serviceWorker.addEventListener?.("message",event=>{
+  if(event.data?.type==="open-daily-brief"&&briefDate(event.data.day)) openBriefRoute(event.data.day);
+});
 if(phone&&sb){
   Object.assign(S,{user:{id:phone.login,email:phone.email},loginId:phone.login});
   void boot();
