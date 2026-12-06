@@ -8,6 +8,8 @@
 <meta name="theme-color" content="#f4f4f3">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png">
 <title>Life OS</title>
 <style>
 /* One screen, one decision. */
@@ -2884,12 +2886,13 @@ function calendarTools(){
       <button class="chip" data-act="cal-hide" aria-pressed="${f.hideDone}">隐藏已完成</button></div></details>`;
 }
 const calendarEventAction=e=>!e.reservation?"event-edit":e.kind==="shift"?"weekly-shift":e.kind==="fixed"?"weekly-override":"weekly-settings";
-function denseWeek(days,itemsByDay,ready,failed){
+function denseWeek(days,itemsByDay,ready,failed,hours){
   const minute=value=>{
     const n=hm(value);
     return Number.isFinite(n)&&n>=0&&n<=1440?n:null;
   };
-  const configuredStart=Math.min(1380,minute(S.settings?.day_start)??420), sleep=minute(S.settings?.sleep_time)??1440;
+  const configuredStart=hours?.start??Math.min(1380,minute(S.settings?.day_start)??420);
+  const sleep=hours?.end??minute(S.settings?.sleep_time)??1440;
   const timedByDay=itemsByDay.map(items=>items.flatMap(item=>{
     const start=minute(item.start);
     if(start==null||start===1440) return [];
